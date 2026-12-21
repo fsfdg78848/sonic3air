@@ -610,6 +610,13 @@ void MainMenu::render()
 				(isSelected ? Color(1.0f, 0.96f, 0.60f, visibility) : Color(0.94f, 0.97f, 1.0f, 0.92f * visibility));
 			drawer.printText(global::mOxyfontSmallNoOutline, Recti(82, py, 236, 11), entryText, 4, color);
 		}
+
+		// RSDKv4 Start prompt cadence: visible for 30 frames, hidden for 30 frames.
+		if ((((int)(mMenuAnimationTime * 2.0f)) & 1) == 0)
+		{
+			drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 211, 400, 10), "PRESS START / A", 4,
+				Color(1.0f, 0.91f, 0.52f, (0.72f + pulse * 0.28f) * visibility));
+		}
 	}
 	else
 #endif
