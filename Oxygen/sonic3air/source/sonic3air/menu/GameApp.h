@@ -10,6 +10,7 @@
 
 #include "sonic3air/menu/overlays/SecretUnlockedWindow.h"
 #include "oxygen/drawing/DrawerTexture.h"
+#include <array>
 
 class ApplicationContextMenu;
 class GameView;
@@ -65,6 +66,9 @@ private:
 		UNDEFINED = 0,
 		DISCLAIMER,
 		TITLE_SCREEN,
+#if defined(PLATFORM_ANDROID)
+		RSDKV4_BOX_INTRO,
+#endif
 		MAIN_MENU,
 		INGAME_OPTIONS,
 		INGAME,
@@ -75,6 +79,13 @@ private:
 
 	DrawerTexture mDisclaimerTexture;
 	float mDisclaimerVisibility = 0.0f;
+
+#if defined(PLATFORM_ANDROID)
+	DrawerTexture mRSDKv4IntroBoxTexture;
+	std::array<DrawerTexture, 6> mRSDKv4OrbitTextures;
+	float mRSDKv4IntroTime = 0.0f;
+	bool mRSDKv4IntroShown = false;
+#endif
 
 	GameView* mGameView = nullptr;
 	GameMenuManager* mGameMenuManager = nullptr;
