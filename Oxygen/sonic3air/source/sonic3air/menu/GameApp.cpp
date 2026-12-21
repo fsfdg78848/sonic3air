@@ -361,18 +361,6 @@ void GameApp::update(float timeElapsed)
 {
 	GuiBase::update(timeElapsed);
 
-#if defined(PLATFORM_ANDROID)
-	if (mCurrentState == State::RSDKV4_BOX_INTRO)
-	{
-		mRSDKv4IntroTime += std::max(timeElapsed, 0.0f);
-		if (mRSDKv4IntroTime >= 6.65f && InputManager::instance().anythingPressed())
-		{
-			gotoPhase(2);
-		}
-		return;
-	}
-#endif
-
 	// Update disclaimer fade-in / fade-out
 	{
 		const float dt = std::min(timeElapsed, 0.05f);
@@ -399,6 +387,18 @@ void GameApp::update(float timeElapsed)
 			}
 		}
 	}
+
+#if defined(PLATFORM_ANDROID)
+	if (mCurrentState == State::RSDKV4_BOX_INTRO)
+	{
+		mRSDKv4IntroTime += std::max(timeElapsed, 0.0f);
+		if (mRSDKv4IntroTime >= 6.65f && InputManager::instance().anythingPressed())
+		{
+			gotoPhase(2);
+		}
+		return;
+	}
+#endif
 
 	if (mCurrentState == State::INGAME)
 	{
