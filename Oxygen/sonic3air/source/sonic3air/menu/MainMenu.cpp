@@ -193,9 +193,11 @@ void MainMenu::update(float timeElapsed)
 						openMods();
 						break;
 
+				#if defined(PLATFORM_ANDROID)
 					case mainmenu::IMPORT_RSDK_DATA:
 						importRSDKDataPack();
 						break;
+				#endif
 
 					case mainmenu::EXIT:
 						exitGame();
