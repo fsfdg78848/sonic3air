@@ -146,6 +146,38 @@
 		return (result != 0);
 	}
 
+	std::vector<uint8> AndroidJNIHelper::callByteArrayMethod(const char* methodName)
+	{
+		std::vector<uint8> result;
+		static const std::string signature = JNITypeSignatureHelper::getMethodSignature<jbyteArray>();
+		jmethodID methodId = mEnv->GetMethodID(mActivityClass, methodName, signature.c_str());
+		if (nullptr == methodId)
+			return result;
+
+		jbyteArray byteArray = (jbyteArray)mEnv->CallObjectMethod(mActivity, methodId);
+		if (mEnv->ExceptionCheck())
+		{
+			mEnv->ExceptionClear();
+			return result;
+		}
+		if (nullptr == byteArray)
+			return result;
+
+		const jsize length = mEnv->GetArrayLength(byteArray);
+		if (length > 0)
+		{
+			result.resize((size_t)length);
+			mEnv->GetByteArrayRegion(byteArray, 0, length, reinterpret_cast<jbyte*>(result.data()));
+		}
+		mEnv->DeleteLocalRef(byteArray);
+		if (mEnv->ExceptionCheck())
+		{
+			mEnv->ExceptionClear();
+			result.clear();
+		}
+		return result;
+	}
+
 	bool AndroidJNIHelper::callBoolMethod(const char* methodName)
 	{
 		static const std::string signature = JNITypeSignatureHelper::getMethodSignature<bool>();
