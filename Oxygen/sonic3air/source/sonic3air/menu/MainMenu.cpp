@@ -420,7 +420,16 @@ void MainMenu::updateRSDKDataImport()
 		{
 			if (android.saveRSDKDataPack(selection.mFileContent))
 			{
-				mRSDKImportMessage = mountRSDKv4DataPack(std::move(selection.mFileContent), error) ? "RSDKv4 ASSETS MOUNTED" : "RSDKv4 MOUNT FAILED";
+				if (mountRSDKv4DataPack(std::move(selection.mFileContent), error))
+				{
+					std::vector<uint8> smokeTest;
+					const bool assetReadOK = FTX::FileSystem->readFile(L"RSDKv4/Data/Game/StringList.txt", smokeTest) && !smokeTest.empty();
+					mRSDKImportMessage = assetReadOK ? "RSDKv4 ASSET READ OK" : "RSDKv4 INDEX MOUNTED";
+				}
+				else
+				{
+					mRSDKImportMessage = "RSDKv4 MOUNT FAILED";
+				}
 			}
 			else
 			{
