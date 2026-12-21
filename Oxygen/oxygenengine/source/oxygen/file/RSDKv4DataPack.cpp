@@ -376,7 +376,7 @@ bool mountRSDKv4DataPack(std::vector<uint8> data, std::string& outError)
 	if (!provider->open(std::move(data), outError))
 		return false;
 
-	if (nullptr == FTX::FileSystem)
+	if (!FTX::FileSystem.hasInstance())
 	{
 		outError = "S3AIR file system is not initialized";
 		return false;
