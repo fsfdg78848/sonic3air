@@ -321,7 +321,7 @@ bool RSDKv4DataPackReader::readPath(const std::vector<uint8>& data, std::string_
 }
 
 
-bool RSDKv4DataPackFileProvider::open(const std::vector<uint8>& data, std::string& outError)
+bool RSDKv4DataPackFileProvider::open(std::vector<uint8> data, std::string& outError)
 {
 	if (!mReader.open(data, outError))
 		return false;
@@ -370,10 +370,10 @@ InputStream* RSDKv4DataPackFileProvider::createInputStream(const std::wstring& f
 }
 
 
-bool mountRSDKv4DataPack(const std::vector<uint8>& data, std::string& outError)
+bool mountRSDKv4DataPack(std::vector<uint8> data, std::string& outError)
 {
 	std::unique_ptr<RSDKv4DataPackFileProvider> provider(new RSDKv4DataPackFileProvider());
-	if (!provider->open(data, outError))
+	if (!provider->open(std::move(data), outError))
 		return false;
 
 	if (nullptr == FTX::FileSystem)
