@@ -50,7 +50,6 @@ jobs:
           if missing:
               print("Missing required paths:", *missing, sep="\n  - ")
               sys.exit(1)
-
           android_dir = root / "Oxygen/sonic3air/build/_android"
           cmake_path = android_dir / "app/jni/CMakeLists.txt"
           cmake_text = cmake_path.read_text(encoding="utf-8")
@@ -58,7 +57,6 @@ jobs:
           root_gradle = (android_dir / "build.gradle").read_text(encoding="utf-8")
           wrapper = (android_dir / "gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
           daemon_jvm = (android_dir / "gradle/gradle-daemon-jvm.properties").read_text(encoding="utf-8")
-
           workspace_match = re.search(r"set\(WORKSPACE_DIR\s+([^)]+)\)", cmake_text)
           if not workspace_match:
               sys.exit("Android CMakeLists.txt does not define WORKSPACE_DIR")
@@ -71,7 +69,6 @@ jobs:
               sys.exit("Android CMake no longer includes SDL/include")
           if not re.search(r"path\s+['\"]jni/CMakeLists\.txt['\"]", app_gradle):
               sys.exit("Gradle externalNativeBuild path is not app/jni/CMakeLists.txt")
-
           expected_ndk = os.environ["NDK_VERSION"]
           ndk_match = re.search(r'ndkVersion\s+["]([^"]+)["]', app_gradle)
           if not ndk_match or ndk_match.group(1) != expected_ndk:
@@ -80,8 +77,6 @@ jobs:
               sys.exit("Android Gradle Plugin version differs from repository configuration")
           if not re.search(r"compileSdkVersion\s+36", app_gradle):
               sys.exit("Expected compile SDK 36 was not found")
-
-          # Preserve the complete ABI list from this fork. Do not narrow it for CI.
           uncommented_gradle = re.sub(r"(?m)^\s*//.*$", "", app_gradle)
           abi_match = re.search(r"abiFilters\s+([^\n]+)", uncommented_gradle)
           if not abi_match:
@@ -93,7 +88,6 @@ jobs:
               sys.exit("Unexpected Gradle wrapper version")
           if "toolchainVersion=21" not in daemon_jvm:
               sys.exit("Expected Gradle daemon JVM toolchain version 21 was not found")
-
           print("SDL2 headers and sources: present inside framework/external/sdl/SDL2")
           print("Android CMake: uses vendored SDL2 through add_subdirectory")
           print("WORKSPACE_DIR: resolves to repository root")
@@ -103,7 +97,7 @@ jobs:
           print("Static configuration/path checks passed; no C++ or APK build is claimed.")
           PY
   android-build:
-    name: Build Debug APK with repository-configured ABIs
+    name: Build Debug APK if the project NDK is available
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     needs: source-layout-check
@@ -114,37 +108,49 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-      - name: Install required Android SDK packages
+      - name: Locate Android SDK and check the required NDK
         id: android_sdk
         shell: bash
         run: |
           set +e
-          yes | sdkmanager --licenses >/dev/null 2>&1
-          sdkmanager --install \
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(find "${sdk_root}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [[ -z "${sdkmanager}" ]]; then
+            echo "ndk_ready=false" >> "${GITHUB_OUTPUT}"
+            echo "No Android SDK command-line tools were found; APK build skipped."
+            echo "No SDK manager/NDK available. Static configuration/path checks only; no APK build." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          echo "sdk_root=${sdk_root}" >> "${GITHUB_OUTPUT}"
+          echo "Using SDK manager: ${sdkmanager}"
+          yes | "${sdkmanager}" --licenses >/dev/null 2>&1
+          "${sdkmanager}" --install \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "cmake;3.22.1" \
             "ndk;${NDK_VERSION}"
           install_status=$?
-          ndk_dir="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+
+          ndk_dir="${sdk_root}/ndk/${NDK_VERSION}"
           if [[ -f "${ndk_dir}/build/cmake/android.toolchain.cmake" && -x "${ndk_dir}/ndk-build" ]]; then
             echo "ndk_ready=true" >> "${GITHUB_OUTPUT}"
             echo "Project NDK ready at ${ndk_dir}; sdkmanager exit code: ${install_status}."
           else
             echo "ndk_ready=false" >> "${GITHUB_OUTPUT}"
-            echo "Project NDK unavailable; APK build will be skipped."
-            echo "NDK ${NDK_VERSION} unavailable: APK build skipped; static configuration/path checks only." >> "${GITHUB_STEP_SUMMARY}"
+            echo "Required NDK ${NDK_VERSION} is unavailable. APK build skipped."
+            echo "Required NDK ${NDK_VERSION} unavailable. Static configuration/path checks only; no APK build." >> "${GITHUB_STEP_SUMMARY}"
           fi
           exit 0
-      - name: Set Android NDK environment
+      - name: Set Android SDK and NDK environment
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         shell: bash
         run: |
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
-          echo "ANDROID_NDK_ROOT=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "ANDROID_HOME=${steps.android_sdk.outputs.sdk_root}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${steps.android_sdk.outputs.sdk_root}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${steps.android_sdk.outputs.sdk_root}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_ROOT=${steps.android_sdk.outputs.sdk_root}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
       - name: Set up Gradle cache
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         uses: gradle/actions/setup-gradle@v4
