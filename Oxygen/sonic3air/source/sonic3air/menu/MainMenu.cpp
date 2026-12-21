@@ -569,8 +569,8 @@ void MainMenu::render()
 
 	// Prefer the original Sonic 1 RSDKv4 title artwork when an external Data.rsdk is mounted.
 	// S3AIR continues to own the menu state and all existing menu actions.
-	bool usingRSDKv4Title = false;
 #if defined(PLATFORM_ANDROID)
+	bool usingRSDKv4Title = false;
 	if (isRSDKv4DataPackMounted() && !mRSDKv4TitleTextureAttempted)
 	{
 		mRSDKv4TitleTextureAttempted = true;
@@ -578,8 +578,6 @@ void MainMenu::render()
 		mRSDKImportMessage = mRSDKv4TitleTextureLoaded ? "RSDKv4 TITLE ART READY" : "RSDKv4 TITLE ART NOT FOUND";
 	}
 	usingRSDKv4Title = mRSDKv4TitleTextureLoaded;
-#endif
-#if defined(PLATFORM_ANDROID)
 	if (usingRSDKv4Title)
 	{
 		drawer.drawRect(Recti(0, 0, 400, 224), Color(0.015f, 0.025f, 0.085f, visibility));
