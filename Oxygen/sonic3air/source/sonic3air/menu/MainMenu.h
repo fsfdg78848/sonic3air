@@ -10,6 +10,8 @@
 
 #include "sonic3air/menu/GameMenuBase.h"
 
+#include <string>
+
 class MenuBackground;
 
 
@@ -54,6 +56,11 @@ private:
 	void openMods();
 	void exitGame();
 
+#if defined(PLATFORM_ANDROID)
+	void importRSDKDataPack();
+	void updateRSDKDataImport();
+#endif
+
 private:
 	MenuBackground* mMenuBackground = nullptr;
 	GameMenuEntries mMenuEntries;
@@ -61,4 +68,8 @@ private:
 	State mState = State::INACTIVE;
 
 	float mMenuAnimationTime = 0.0f;
+
+#if defined(PLATFORM_ANDROID)
+	std::string mRSDKImportMessage;
+#endif
 };
