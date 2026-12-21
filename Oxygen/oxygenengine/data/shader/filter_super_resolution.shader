@@ -64,8 +64,8 @@ void main()
 		for (int x = -1; x <= 2; ++x)
 		{
 			vec2 samplePosition = basePosition + vec2(float(x), float(y));
-			vec2 distance = sourcePosition - samplePosition;
-			float weight = lanczos2(distance.x) * lanczos2(distance.y);
+			vec2 sampleDelta = sourcePosition - samplePosition;
+			float weight = lanczos2(sampleDelta.x) * lanczos2(sampleDelta.y);
 			vec2 sampleUV = clamp((samplePosition + 0.5) / resolution, minimumUV, maximumUV);
 			accumulated += texture(MainTexture, sampleUV) * weight;
 			totalWeight += weight;
