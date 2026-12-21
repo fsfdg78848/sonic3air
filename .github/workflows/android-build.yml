@@ -147,10 +147,10 @@ jobs:
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         shell: bash
         run: |
-          echo "ANDROID_HOME=${steps.android_sdk.outputs.sdk_root}" >> "${GITHUB_ENV}"
-          echo "ANDROID_SDK_ROOT=${steps.android_sdk.outputs.sdk_root}" >> "${GITHUB_ENV}"
-          echo "ANDROID_NDK_HOME=${steps.android_sdk.outputs.sdk_root}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
-          echo "ANDROID_NDK_ROOT=${steps.android_sdk.outputs.sdk_root}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "ANDROID_HOME=${{ steps.android_sdk.outputs.sdk_root }}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
       - name: Set up Gradle cache
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         uses: gradle/actions/setup-gradle@v4
