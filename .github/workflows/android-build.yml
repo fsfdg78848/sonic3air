@@ -188,6 +188,31 @@ jobs:
             libxcomposite-dev libxxf86vm-dev \
             libcurl4-openssl-dev
 
+      - name: Check out private S3K ROM input
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: fsfdg78848/idk
+          ref: main
+          token: ${{ secrets.S3AIR_ROM_REPO_TOKEN }}
+          path: ${{ runner.temp }}/s3air-private-rom
+          sparse-checkout: Sonic_Knuckles_wSonic3.bin
+          sparse-checkout-cone-mode: false
+
+      - name: Validate private ROM input
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rom="${{ runner.temp }}/s3air-private-rom/Sonic_Knuckles_wSonic3.bin"
+          test -s "$rom" || { echo "Private ROM input is missing or empty."; exit 1; }
+          if head -c 128 "$rom" | LC_ALL=C grep -aEiq '<!doctype html|<html|access denied|sign in'; then
+            echo "Private ROM checkout did not return a binary file."
+            exit 1
+          fi
+          echo "S3AIR_ROM_PATH=$rom" >> "$GITHUB_ENV"
+          echo "Private ROM input is present (contents are not printed)."
+
       - name: Generate game packages and stage Android assets
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         env:
