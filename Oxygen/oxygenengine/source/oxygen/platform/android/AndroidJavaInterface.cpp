@@ -141,6 +141,12 @@
 		return AndroidJNIHelper().callBoolMethod("saveRSDKDataPack", contents);
 	}
 
+	bool AndroidJavaInterface::loadRSDKDataPack(std::vector<uint8>& outContents)
+	{
+		outContents = AndroidJNIHelper().callByteArrayMethod("loadRSDKDataPack");
+		return !outContents.empty();
+	}
+
 
 	void AndroidJavaInterface::openFileExportDialog(const std::wstring& filename, const std::vector<uint8>& contents)
 	{
