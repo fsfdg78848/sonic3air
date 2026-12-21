@@ -8,6 +8,7 @@
 
 #include "oxygen/pch.h"
 #include "oxygen/file/RSDKv4DataPack.h"
+#include "oxygen/helper/Utils.h"
 
 #include <cstring>
 
@@ -44,25 +45,18 @@ namespace
 		return (uint32)data[0] | ((uint32)data[1] << 8) | ((uint32)data[2] << 16) | ((uint32)data[3] << 24);
 	}
 
-	static void calculatePathHash(std::string_view path, std::array<uint32, 4>& outHash)
+	static void calculateMD5(const uint8* data, size_t length, std::array<uint32, 4>& outHash)
 	{
-		std::string normalized(path);
-		for (char& c : normalized)
-		{
-			if (c >= 'A' && c <= 'Z')
-				c = (char)(c + ('a' - 'A'));
-		}
-
-		const uint32 lengthBits = (uint32)normalized.size() * 8;
+		const uint32 lengthBits = (uint32)length * 8;
 		size_t paddedLengthBits = (size_t)lengthBits + 1;
 		while ((paddedLengthBits % 512) != 448)
 			++paddedLengthBits;
 		const size_t paddedLength = paddedLengthBits / 8;
 
 		std::vector<uint8> stream(paddedLength + 4, 0);
-		if (!normalized.empty())
-			memcpy(stream.data(), normalized.data(), normalized.size());
-		stream[normalized.size()] = 0x80;
+		if (length > 0)
+			memcpy(stream.data(), data, length);
+		stream[length] = 0x80;
 		for (int p = 0; p < 4; ++p)
 			stream[paddedLength + p] = (uint8)(lengthBits >> (8 * p));
 
@@ -117,6 +111,100 @@ namespace
 			outHash[3] += d;
 		}
 	}
+
+	static void calculatePathHash(std::string_view path, std::array<uint32, 4>& outHash)
+	{
+		std::string normalized(path);
+		for (char& c : normalized)
+		{
+			if (c >= 'A' && c <= 'Z')
+				c = (char)(c + ('a' - 'A'));
+		}
+		calculateMD5(reinterpret_cast<const uint8*>(normalized.data()), normalized.size(), outHash);
+	}
+
+	static void generateEncryptionKeys(uint32 fileSize, std::array<uint8, 16>& keyA, std::array<uint8, 16>& keyB)
+	{
+		const std::string first = std::to_string(fileSize);
+		const std::string second = std::to_string((fileSize >> 1) + 1);
+		std::array<uint32, 4> hash = {};
+		calculateMD5(reinterpret_cast<const uint8*>(first.data()), first.size(), hash);
+		for (int i = 0; i < 4; ++i)
+			for (int j = 0; j < 4; ++j)
+				keyA[i * 4 + j] = (uint8)(hash[i] >> (8 * (j ^ 3)));
+
+		calculateMD5(reinterpret_cast<const uint8*>(second.data()), second.size(), hash);
+		for (int i = 0; i < 4; ++i)
+			for (int j = 0; j < 4; ++j)
+				keyB[i * 4 + j] = (uint8)(hash[i] >> (8 * (j ^ 3)));
+	}
+
+	static uint32 mulUnsignedHigh(uint32 a, uint32 b)
+	{
+		return (uint32)(((uint64)a * (uint64)b) >> 32);
+	}
+
+	static void decryptFile(const uint8* source, size_t size, std::vector<uint8>& outData)
+	{
+		std::array<uint8, 16> keyA = {};
+		std::array<uint8, 16> keyB = {};
+		generateEncryptionKeys((uint32)size, keyA, keyB);
+
+		int stringPosA = 0;
+		int stringPosB = 8;
+		int stringNo = ((uint32)size & 0x1fc) >> 2;
+		int nybbleSwap = 0;
+		outData.resize(size);
+
+		for (size_t i = 0; i < size; ++i)
+		{
+			uint8 value = (uint8)(keyB[stringPosB] ^ stringNo ^ source[i]);
+			if (nybbleSwap != 0)
+				value = (uint8)(((value << 4) + (value >> 4)) & 0xff);
+			value ^= keyA[stringPosA];
+			outData[i] = value;
+
+			++stringPosA;
+			++stringPosB;
+			if (stringPosA <= 0x0f)
+			{
+				if (stringPosB > 0x0c)
+				{
+					stringPosB = 0;
+					nybbleSwap ^= 0x01;
+				}
+			}
+			else if (stringPosB <= 0x08)
+			{
+				stringPosA = 0;
+				nybbleSwap ^= 0x01;
+			}
+			else
+			{
+				stringNo += 2;
+				stringNo &= 0x7f;
+				const uint32 key1 = mulUnsignedHigh(0xaaaaaaabu, (uint32)stringNo);
+				const uint32 key2 = mulUnsignedHigh(0x24924925u, (uint32)stringNo);
+				const uint32 temp1 = key2 + ((uint32)stringNo - key2) / 2;
+				const uint32 temp2 = (key1 / 8) * 3;
+
+				if (nybbleSwap != 0)
+				{
+					nybbleSwap = 0;
+					stringPosA = stringNo - (temp1 / 4) * 7;
+					stringPosB = stringNo - temp2 * 4 + 2;
+				}
+				else
+				{
+					nybbleSwap = 1;
+					stringPosB = stringNo - (temp1 / 4) * 7;
+					stringPosA = stringNo - temp2 * 4 + 3;
+				}
+			}
+		}
+	}
+
+	static RSDKv4DataPackFileProvider* gRSDKv4Provider = nullptr;
 }
 
 
@@ -188,7 +276,7 @@ bool RSDKv4DataPackReader::lookupPath(std::string_view path, Entry& outEntry) co
 	if (!mValid || path.empty())
 		return false;
 
-	std::array<uint32, 4> hash;
+	std::array<uint32, 4> hash = {};
 	calculatePathHash(path, hash);
 	for (const Entry& entry : mEntries)
 	{
@@ -199,4 +287,116 @@ bool RSDKv4DataPackReader::lookupPath(std::string_view path, Entry& outEntry) co
 		}
 	}
 	return false;
+}
+
+
+bool RSDKv4DataPackReader::readPath(const std::vector<uint8>& data, std::string_view path, std::vector<uint8>& outData, std::string& outError) const
+{
+	outData.clear();
+	outError.clear();
+
+	Entry entry;
+	if (!lookupPath(path, entry))
+	{
+		outError = "RSDKv4 asset path was not found";
+		return false;
+	}
+
+	if ((size_t)entry.mOffset > data.size() || (size_t)entry.mSize > data.size() - (size_t)entry.mOffset)
+	{
+		outError = "RSDKv4 asset entry is outside the imported archive";
+		return false;
+	}
+
+	const uint8* source = data.data() + entry.mOffset;
+	if (entry.mEncrypted)
+		decryptFile(source, entry.mSize, outData);
+	else
+	{
+		outData.resize(entry.mSize);
+		if (entry.mSize > 0)
+			memcpy(outData.data(), source, entry.mSize);
+	}
+	return true;
+}
+
+
+bool RSDKv4DataPackFileProvider::open(const std::vector<uint8>& data, std::string& outError)
+{
+	if (!mReader.open(data, outError))
+		return false;
+	mData = data;
+	return true;
+}
+
+
+bool RSDKv4DataPackFileProvider::exists(const std::wstring& path)
+{
+	RSDKv4DataPackReader::Entry entry;
+	return mReader.lookupPath(WString(path).toStdString(), entry);
+}
+
+bool RSDKv4DataPackFileProvider::isFile(const std::wstring& path)
+{
+	return exists(path);
+}
+
+bool RSDKv4DataPackFileProvider::getFileSize(const std::wstring& filename, uint64& outFileSize)
+{
+	RSDKv4DataPackReader::Entry entry;
+	if (!mReader.lookupPath(WString(filename).toStdString(), entry))
+		return false;
+	outFileSize = entry.mSize;
+	return true;
+}
+
+bool RSDKv4DataPackFileProvider::readFile(const std::wstring& filename, std::vector<uint8>& outData)
+{
+	std::string error;
+	return mReader.readPath(mData, WString(filename).toStdString(), outData, error);
+}
+
+InputStream* RSDKv4DataPackFileProvider::createInputStream(const std::wstring& filename)
+{
+	std::vector<uint8> content;
+	std::string error;
+	if (!mReader.readPath(mData, WString(filename).toStdString(), content, error))
+		return nullptr;
+
+	uint8* buffer = new uint8[content.empty() ? 1 : content.size()];
+	if (!content.empty())
+		memcpy(buffer, content.data(), content.size());
+	return new MemInputStream(buffer, content.size(), true);
+}
+
+
+bool mountRSDKv4DataPack(const std::vector<uint8>& data, std::string& outError)
+{
+	std::unique_ptr<RSDKv4DataPackFileProvider> provider(new RSDKv4DataPackFileProvider());
+	if (!provider->open(data, outError))
+		return false;
+
+	if (nullptr == FTX::FileSystem)
+	{
+		outError = "S3AIR file system is not initialized";
+		return false;
+	}
+
+	delete gRSDKv4Provider;
+	gRSDKv4Provider = provider.release();
+	FTX::FileSystem->addMountPoint(*gRSDKv4Provider, L"RSDKv4/", L"", 0x200);
+	return true;
+}
+
+
+void unmountRSDKv4DataPack()
+{
+	delete gRSDKv4Provider;
+	gRSDKv4Provider = nullptr;
+}
+
+
+bool isRSDKv4DataPackMounted()
+{
+	return nullptr != gRSDKv4Provider;
 }
