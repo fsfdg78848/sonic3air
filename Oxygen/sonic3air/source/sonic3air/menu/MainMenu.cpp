@@ -23,6 +23,7 @@
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/engine/modding/ModManager.h"
 #include "oxygen/helper/Utils.h"
+#include "oxygen/helper/FileHelper.h"
 #include <utility>
 #include "oxygen/file/RSDKv4DataPack.h"
 
@@ -269,6 +270,53 @@ void MainMenu::render()
 	const float visibility = saturate(mVisibility);
 	const float pulse = 0.5f + 0.5f * std::sin(mMenuAnimationTime * 5.0f);
 
+	// Prefer the original Sonic 1 RSDKv4 title artwork when an external Data.rsdk is mounted.
+	// S3AIR continues to own the menu state and all existing menu actions.
+	bool usingRSDKv4Title = false;
+#if defined(PLATFORM_ANDROID)
+	if (isRSDKv4DataPackMounted() && !mRSDKv4TitleTextureAttempted)
+	{
+		mRSDKv4TitleTextureAttempted = true;
+		mRSDKv4TitleTextureLoaded = FileHelper::loadTexture(mRSDKv4TitleTexture, L"RSDKv4/Data/Sprites/Title/Title.gif", false);
+		mRSDKImportMessage = mRSDKv4TitleTextureLoaded ? "RSDKv4 TITLE ART READY" : "RSDKv4 TITLE ART NOT FOUND";
+	}
+	usingRSDKv4Title = mRSDKv4TitleTextureLoaded;
+#endif
+	if (usingRSDKv4Title)
+	{
+		drawer.drawRect(Recti(0, 0, 400, 224), Color(0.015f, 0.025f, 0.085f, visibility));
+		drawer.drawRect(Recti(55, 98, 284, 98), Color(0.0f, 0.0f, 0.0f, 0.46f * visibility));
+		drawer.drawRect(Recti(55, 96, 284, 98), Color(0.02f, 0.09f, 0.22f, 0.91f * visibility));
+		drawer.drawRect(Recti(55, 96, 284, 2), Color(0.88f, 0.72f, 0.22f, visibility));
+		drawer.drawRect(Recti(55, 192, 284, 2), Color(0.88f, 0.72f, 0.22f, visibility));
+		drawer.drawRect(Recti(55, 96, 2, 98), Color(0.88f, 0.72f, 0.22f, visibility));
+		drawer.drawRect(Recti(337, 96, 2, 98), Color(0.88f, 0.72f, 0.22f, visibility));
+
+		// Frame rectangles are from the Sonic 1 RSDKv4 Title/Logo script.
+		drawer.drawRect(Recti(120, 3, 160, 46), mRSDKv4TitleTexture, Recti(255, 90, 256, 74), Color(1.0f, 1.0f, 1.0f, visibility));
+		drawer.drawRect(Recti(120, 49, 160, 46), mRSDKv4TitleTexture, Recti(255, 167, 256, 74), Color(1.0f, 1.0f, 1.0f, visibility));
+		drawer.drawRect(Recti(182, 85, 36, 9), mRSDKv4TitleTexture, Recti(182, 210, 71, 17), Color(0.95f, 0.95f, 0.95f, 0.9f * visibility));
+
+		const int rowTop = 101;
+		const int rowStep = 13;
+		for (size_t line = 0; line < mMenuEntries.size(); ++line)
+		{
+			const auto& entry = mMenuEntries[line];
+			const std::string& entryText = entry.mOptions.empty() ? entry.mText : entry.mOptions[entry.mSelectedIndex].mText;
+			const bool isSelected = ((int)line == mMenuEntries.mSelectedEntryIndex);
+			const bool isSelectable = entry.isFullyInteractable();
+			const int py = rowTop + (int)line * rowStep;
+			if (isSelected)
+			{
+				drawer.drawRect(Recti(70, py - 1, 256, 12), Color(0.88f, 0.65f, 0.08f, (0.18f + pulse * 0.12f) * visibility));
+			}
+			const Color color = !isSelectable ? Color(0.48f, 0.55f, 0.62f, 0.45f * visibility) :
+				(isSelected ? Color(1.0f, 0.96f, 0.60f, visibility) : Color(0.94f, 0.97f, 1.0f, 0.92f * visibility));
+			drawer.printText(global::mOxyfontSmallNoOutline, Recti(82, py, 236, 11), entryText, 4, color);
+		}
+	}
+	else
+	{
 	// A compact 16-bit-inspired front end.  The original RSDKv4 data pack is
 	// intentionally kept external; this renderer uses S3AIR's existing fonts
 	// and menu actions instead of copying proprietary source artwork into the repo.
@@ -291,7 +339,7 @@ void MainMenu::render()
 	for (size_t line = 0; line < mMenuEntries.size(); ++line)
 	{
 		const auto& entry = mMenuEntries[line];
-		const std::string& text = entry.mOptions.empty() ? entry.mText : entry.mOptions[entry.mSelectedIndex].mText;
+		const std::string& entryText = entry.mOptions.empty() ? entry.mText : entry.mOptions[entry.mSelectedIndex].mText;
 		const bool isSelected = ((int)line == mMenuEntries.mSelectedEntryIndex);
 		const bool isSelectable = entry.isFullyInteractable();
 		const int py = rowTop + (int)line * rowStep;
@@ -307,9 +355,11 @@ void MainMenu::render()
 		const Color color = !isSelectable ? Color(0.48f, 0.55f, 0.62f, 0.45f * visibility) :
 			(isSelected ? Color(1.0f, 0.96f, 0.60f, visibility) : Color(0.94f, 0.97f, 1.0f, 0.92f * visibility));
 		const int horizontalNudge = isSelected ? 2 : 0;
-		drawer.printText(global::mSonicFontC, Recti(78 + horizontalNudge, py, 240, 14), text, 4, color);
+		drawer.printText(global::mSonicFontC, Recti(78 + horizontalNudge, py, 240, 14), entryText, 4, color);
 		if (line + 1 < mMenuEntries.size())
 			drawer.drawRect(Recti(88, py + rowStep - 2, 220, 1), Color(0.45f, 0.68f, 0.86f, 0.24f * visibility));
+	}
+
 	}
 
 	const char* footerText = "UP / DOWN   SELECT   BACK";
