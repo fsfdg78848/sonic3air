@@ -21,6 +21,7 @@ for path in \
   "$CMAKE_SOURCE/CMakeLists.txt" \
   "$PROJECT/oxygenproject.json" \
   "$PROJECT/config.json" \
+  "$PROJECT/data/metadata.json" \
   "$TEMPLATE/config.json" \
   "$PROJECT/source/sonic3air/helper/PackageBuilder.cpp" \
   "$PROJECT/data" \
@@ -48,15 +49,13 @@ PACKER="$PROJECT/sonic3air_linux"
 (
   cd "$PROJECT"
 
-  # First pack creates data/metadata.json, which the normal engine startup checks.
-  "./sonic3air_linux" -pack
-
-  # The official mastering flow generates the compiled script package before
-  # copying packages into the Android project's assets directory.
+  # Mirror the repository's mastering scripts: nativize first, then pack data.
   xvfb-run -a env \
     LIBGL_ALWAYS_SOFTWARE=1 \
     SDL_AUDIODRIVER=dummy \
     "./sonic3air_linux" -dumpcppdefinitions -nativize
+
+  "./sonic3air_linux" -pack
 )
 
 # Fail rather than producing an APK containing incomplete or empty game data.
