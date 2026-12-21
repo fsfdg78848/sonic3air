@@ -82,6 +82,7 @@ private:
 
 #if defined(PLATFORM_ANDROID)
 	DrawerTexture mRSDKv4IntroBoxTexture;
+	DrawerTexture mRSDKv4IntroLogoTexture;
 	std::array<DrawerTexture, 6> mRSDKv4OrbitTextures;
 	float mRSDKv4IntroTime = 0.0f;
 	bool mRSDKv4IntroShown = false;
