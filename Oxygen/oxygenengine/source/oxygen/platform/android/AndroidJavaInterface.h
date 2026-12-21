@@ -47,6 +47,8 @@
 		void openFileSelectionDialog();
 		void onFileImportSuccess(const uint8* content, size_t bytes, std::string_view path);
 		void onFileImportFailed();
+		void resetFileSelection();
+		bool saveRSDKDataPack(const std::vector<uint8>& contents);
 
 		void openFileExportDialog(const std::wstring& filename, const std::vector<uint8>& contents);
 
