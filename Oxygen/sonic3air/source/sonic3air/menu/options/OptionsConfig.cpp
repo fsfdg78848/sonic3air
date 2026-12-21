@@ -9,6 +9,7 @@
 #include "sonic3air/pch.h"
 #include "sonic3air/menu/options/OptionsConfig.h"
 #include "oxygen/application/Application.h"
+#include "oxygen/drawing/upscaler/UpscalerCollection.h"
 
 
 namespace
@@ -178,16 +179,18 @@ void OptionsConfig::buildDisplay()
 
 	CATEGORY("Screen Filter")
 	{
-	#if !defined(PLATFORM_VITA)
-		configBuilder.addSetting("Screen Filter:", option::SCREEN_FILTER_INDEX)
-			.addOption("Pixel", 1)
-			.addOption("xBRZ", 2)
-			.addOption("HQx", 3);
-	#else
-		// High quality filters on the PSVITA is playing in slowmotion...
-		configBuilder.addSetting("Screen Filter:", option::SCREEN_FILTER_INDEX)
-			.addOption("Pixel", 1);
-	#endif
+		configBuilder.addSetting("Screen Filter:", option::SCREEN_FILTER_INDEX);
+
+		const std::vector<UpscalerDefinition>& upscalers = UpscalerCollection::instance().getUpscalers();
+		for (size_t index = 1; index < upscalers.size(); ++index)
+		{
+		#if defined(PLATFORM_VITA)
+			// Keep the PSVita on the lightweight Pixel filter.
+			if (index != 1)
+				continue;
+		#endif
+			configBuilder.addOption(upscalers[index].mDisplayName, (uint32)index);
+		}
 
 		configBuilder.addSetting("Variant:", option::SCREEN_FILTER_PIXEL_VARIANT)
 			.addOption("Sharp", 0)
@@ -206,7 +209,6 @@ void OptionsConfig::buildDisplay()
 			.addOption("75%", 3)
 			.addOption("100%", 4);
 	}
-
 	CATEGORY("Window Mode")
 	{
 	#if !defined(PLATFORM_VITA)
