@@ -151,9 +151,16 @@ jobs:
           echo "ANDROID_SDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_HOME=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
-      - name: Set up Gradle cache
+      - name: Cache Gradle user home
         if: steps.android_sdk.outputs.ndk_ready == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('Oxygen/sonic3air/build/_android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Build Debug APK
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         working-directory: ${{ env.PROJECT_DIR }}
