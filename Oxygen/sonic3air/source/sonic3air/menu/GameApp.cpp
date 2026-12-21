@@ -28,6 +28,7 @@
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/file/RSDKv4DataPack.h"
+#include <utility>
 #if defined(PLATFORM_ANDROID)
 	#include "oxygen/platform/android/AndroidJavaInterface.h"
 #endif
@@ -99,6 +100,9 @@ void GameApp::initialize()
 
 void GameApp::deinitialize()
 {
+#if defined(PLATFORM_ANDROID)
+	unmountRSDKv4DataPack();
+#endif
 	// Remove children that get explicitly deleted
 	if (nullptr != mMenuBackground)
 		mGameView->removeChild(*mMenuBackground);
