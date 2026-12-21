@@ -1,0 +1,94 @@
+name: S3AIR Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Oxygen/sonic3air/**'
+      - 'Oxygen/oxygenengine/**'
+      - 'tools/verify_android_apk_assets.py'
+      - '.github/workflows/S3AIR_Android_Build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s3air-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            Oxygen/sonic3air/build/_android/gradle/wrapper/gradle-wrapper.properties
+            Oxygen/sonic3air/build/_android/**/*.gradle
+            Oxygen/sonic3air/build/_android/**/*.gradle.kts
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install project SDK, NDK and CMake versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.31.5"
+          sdkmanager --list_installed
+
+      - name: Check Android project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Oxygen/sonic3air/build/_android/gradlew
+          test -f Oxygen/sonic3air/build/_android/app/build.gradle
+          test -f tools/verify_android_apk_assets.py
+          test -f Oxygen/sonic3air/config.json
+          test -f Oxygen/sonic3air/data/audio/original/audio_default.json
+          test -f Oxygen/sonic3air/scripts/all_includes.lemon
+          test -f Oxygen/oxygenengine/data/shader/render_plane.shader
+
+      - name: Build debug APK
+        working-directory: Oxygen/sonic3air/build/_android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK runtime assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find Oxygen/sonic3air/build/_android/app/build/outputs/apk/debug \
+            -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo 'ERROR: assembleDebug completed without producing an APK.'
+            find Oxygen/sonic3air/build/_android/app/build/outputs -maxdepth 5 -type f -print || true
+            exit 1
+          fi
+          python tools/verify_android_apk_assets.py "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: S3AIR-Android-arm64-debug-${{ github.sha }}
+          path: Oxygen/sonic3air/build/_android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
