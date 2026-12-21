@@ -28,7 +28,7 @@ public:
 	};
 
 public:
-	bool open(const std::vector<uint8>& data, std::string& outError);
+	bool open(std::vector<uint8> data, std::string& outError);
 	bool lookupPath(std::string_view path, Entry& outEntry) const;
 	bool readPath(const std::vector<uint8>& data, std::string_view path, std::vector<uint8>& outData, std::string& outError) const;
 
@@ -59,6 +59,6 @@ private:
 };
 
 
-bool mountRSDKv4DataPack(const std::vector<uint8>& data, std::string& outError);
+bool mountRSDKv4DataPack(std::vector<uint8> data, std::string& outError);
 void unmountRSDKv4DataPack();
 bool isRSDKv4DataPackMounted();
