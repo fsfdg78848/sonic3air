@@ -16,8 +16,6 @@
 #include <vector>
 
 // Reader for the RSDKv4 "RSDKvB" data-pack container.
-// This class validates the archive table and resolves virtual paths to entries.
-// File payload decoding is deliberately kept separate from the container parser.
 class RSDKv4DataPackReader
 {
 public:
@@ -32,6 +30,7 @@ public:
 public:
 	bool open(const std::vector<uint8>& data, std::string& outError);
 	bool lookupPath(std::string_view path, Entry& outEntry) const;
+	bool readPath(const std::vector<uint8>& data, std::string_view path, std::vector<uint8>& outData, std::string& outError) const;
 
 	inline size_t getEntryCount() const { return mEntries.size(); }
 	inline bool isValid() const { return mValid; }
@@ -40,3 +39,26 @@ private:
 	std::vector<Entry> mEntries;
 	bool mValid = false;
 };
+
+
+// Virtual file provider mounted at "RSDKv4/". The archive remains external to the APK.
+class RSDKv4DataPackFileProvider : public rmx::FileProvider
+{
+public:
+	bool open(const std::vector<uint8>& data, std::string& outError);
+
+	bool exists(const std::wstring& path) override;
+	bool isFile(const std::wstring& path) override;
+	bool getFileSize(const std::wstring& filename, uint64& outFileSize) override;
+	bool readFile(const std::wstring& filename, std::vector<uint8>& outData) override;
+	InputStream* createInputStream(const std::wstring& filename) override;
+
+private:
+	std::vector<uint8> mData;
+	RSDKv4DataPackReader mReader;
+};
+
+
+bool mountRSDKv4DataPack(const std::vector<uint8>& data, std::string& outError);
+void unmountRSDKv4DataPack();
+bool isRSDKv4DataPackMounted();
