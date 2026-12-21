@@ -66,7 +66,7 @@ namespace
 		return !decoded.empty();
 	}
 
-	bool loadRSDKv4IntroTexture(DrawerTexture& texture, const wchar_t* filename)
+	bool loadRSDKv4IntroTexture(DrawerTexture& texture, const wchar_t* filename, const char* format)
 	{
 		std::vector<uint8> encoded;
 		if (!FTX::FileSystem->readFile(filename, encoded))
@@ -77,7 +77,7 @@ namespace
 		MemInputStream stream(pngData.data(), pngData.size());
 		Bitmap bitmap;
 		Bitmap::LoadResult result;
-		if (!bitmap.decode(stream, result, "png"))
+		if (!bitmap.decode(stream, result, format))
 			return false;
 		texture.accessBitmap().swap(bitmap);
 		texture.bitmapUpdated();
@@ -125,19 +125,29 @@ namespace
 		drawer.drawQuad(quad, texture);
 	}
 
-	void drawRSDKv4BoxIntro(Drawer& drawer, DrawerTexture& boxTexture, DrawerTexture& logoTexture, std::array<DrawerTexture, 6>& orbitTextures, float time, int screenWidth, int screenHeight)
+	void drawRSDKv4BoxIntro(Drawer& drawer, DrawerTexture& titleSceneTexture, DrawerTexture& boxTexture, DrawerTexture& logoTexture, std::array<DrawerTexture, 6>& orbitTextures, float time, int screenWidth, int screenHeight)
 	{
-		// Match the clip's pale-blue sky, black horizon strip and white floor.
+		// First stage is the white carousel scene; it transitions to the blue box-art stage.
+		const float stageBlend = std::min(std::max((time - 5.9f) / 0.8f, 0.0f), 1.0f);
 		const int horizonY = screenHeight * 68 / 100;
 		const int horizonHeight = std::max(5, screenHeight * 6 / 100);
-		drawer.drawRect(Recti(0, 0, screenWidth, horizonY), Color(0.64f, 0.75f, 0.98f));
-		drawer.drawRect(Recti(0, horizonY, screenWidth, horizonHeight), Color(0.0f, 0.0f, 0.0f));
+		const float skyTone = 1.0f - 0.36f * stageBlend;
+		drawer.drawRect(Recti(0, 0, screenWidth, screenHeight), Color(1.0f, 1.0f, 1.0f));
+		drawer.drawRect(Recti(0, 0, screenWidth, horizonY), Color(skyTone, skyTone + 0.05f * stageBlend, 1.0f));
+		drawer.drawRect(Recti(0, horizonY, screenWidth, horizonHeight), Color(1.0f - stageBlend, 1.0f - stageBlend, 1.0f - stageBlend));
 		drawer.drawRect(Recti(0, horizonY + horizonHeight, screenWidth, screenHeight - horizonY - horizonHeight), Color(1.0f, 1.0f, 1.0f));
 
-		const float introProgress = std::min(std::max(time / 6.2f, 0.0f), 1.0f);
-		const float easedProgress = introProgress * introProgress * (3.0f - 2.0f * introProgress);
-		const float yaw = 1.18f * (1.0f - easedProgress);
-		const float cameraDistance = 204.0f - 41.0f * easedProgress;
+		if (time < 6.3f && titleSceneTexture.isValid())
+		{
+			const Rectf titleRect(screenWidth * 0.045f, 0.0f, screenWidth * 0.38f, screenHeight * 0.52f);
+			drawer.drawRect(titleRect, titleSceneTexture);
+		}
+
+		const float firstTurn = std::min(std::max(time / 6.2f, 0.0f), 1.0f);
+		const float finalTurn = std::min(std::max((time - 6.2f) / 2.5f, 0.0f), 1.0f);
+		const float finalEase = finalTurn * finalTurn * (3.0f - 2.0f * finalTurn);
+		const float yaw = time < 6.2f ? (1.18f - 0.72f * firstTurn) : (0.46f * (1.0f - finalEase));
+		const float cameraDistance = time < 6.2f ? 204.0f : (204.0f - 41.0f * finalEase);
 		const float focalLength = 246.0f;
 
 		if (time < 6.25f)
@@ -189,6 +199,8 @@ namespace
 			drawer.drawRect(Recti(roundToInt(p.x) - 3, roundToInt(p.y) - 1, 7, 3), Color(0.88f, 0.035f, 0.055f));
 		}
 
+		if (time >= 6.15f)
+		{
 		drawer.drawRect(Recti(screenWidth / 2 - 72, screenHeight * 4 / 5, 144, 7), Color(0.0f, 0.0f, 0.0f, 0.38f));
 		const float halfWidth = 36.0f;
 		const float halfHeight = 50.0f;
@@ -275,6 +287,7 @@ namespace
 				cover[i].y += boxOffsetY;
 			}
 			drawIntroTexturedQuad(drawer, boxTexture, cover);
+		}
 		}
 
 		if (logoTexture.isValid() && time >= 6.65f && time <= 8.45f)
@@ -494,7 +507,8 @@ void GameApp::render()
 	{
 		const Recti screenRect = VideoOut::instance().getScreenRect();
 		drawer.setSamplingMode(SamplingMode::BILINEAR);
-		drawRSDKv4BoxIntro(drawer, mRSDKv4IntroBoxTexture, mRSDKv4IntroLogoTexture, mRSDKv4OrbitTextures, mRSDKv4IntroTime, screenRect.width, screenRect.height);
+		drawRSDKv4BoxIntro(drawer, mRSDKv4IntroTitleTexture, mRSDKv4IntroBoxTexture, mRSDKv4IntroLogoTexture, mRSDKv4OrbitTextures, mRSDKv4IntroTime, screenRect.width, screenRect.height);
+		drawer.performRendering();
 		drawer.setSamplingMode(SamplingMode::POINT);
 	}
 #endif
@@ -691,7 +705,7 @@ void GameApp::gotoPhase(int phaseNumber)
 		{
 			// Show the imported RSDKv4 box-art intro before opening the S3AIR menu.
 #if defined(PLATFORM_ANDROID)
-			if (isRSDKv4DataPackMounted() && !mRSDKv4IntroShown && loadRSDKv4IntroTexture(mRSDKv4IntroBoxTexture, L"data/images/menu/rsdkv4_box_cover.b64"))
+			if (isRSDKv4DataPackMounted() && !mRSDKv4IntroShown && loadRSDKv4IntroTexture(mRSDKv4IntroBoxTexture, L"data/images/menu/rsdkv4_box_cover.b64", "png"))
 			{
 				static const wchar_t* orbitImagePaths[6] =
 				{
@@ -704,7 +718,8 @@ void GameApp::gotoPhase(int phaseNumber)
 				};
 				for (size_t i = 0; i < mRSDKv4OrbitTextures.size(); ++i)
 					FileHelper::loadTexture(mRSDKv4OrbitTextures[i], orbitImagePaths[i], false);
-				loadRSDKv4IntroTexture(mRSDKv4IntroLogoTexture, L"data/images/menu/rsdkv4_sonic_logo.b64");
+				loadRSDKv4IntroTexture(mRSDKv4IntroLogoTexture, L"data/images/menu/rsdkv4_sonic_logo.b64", "png");
+				loadRSDKv4IntroTexture(mRSDKv4IntroTitleTexture, L"data/images/menu/rsdkv4_title_scene.b64", "jpg");
 				mRSDKv4IntroShown = true;
 				mRSDKv4IntroTime = 0.0f;
 				mCurrentState = State::RSDKV4_BOX_INTRO;
