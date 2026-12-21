@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -303,6 +304,43 @@ public class GameActivity extends SDLActivity
 
 
 	// Called from C++ after the RSDKv4 archive has passed native validation.
+	public byte[] loadRSDKDataPack()
+	{
+		File source = new File(getFilesDir(), "rsdkv4/Data.rsdk");
+		long fileLength = source.length();
+		if (!source.isFile() || fileLength < 8 || fileLength > 0x40000000L)
+			return null;
+
+		byte[] data = new byte[(int)fileLength];
+		try
+		{
+			FileInputStream input = new FileInputStream(source);
+			try
+			{
+				int offset = 0;
+				while (offset < data.length)
+				{
+					int count = input.read(data, offset, data.length - offset);
+					if (count < 0)
+						return null;
+					if (count == 0)
+						continue;
+					offset += count;
+				}
+			}
+			finally
+			{
+				input.close();
+			}
+			return data;
+		}
+		catch (IOException e)
+		{
+			Log.e("oxygen", "Failed to load imported RSDKv4 data pack", e);
+			return null;
+		}
+	}
+
 	public boolean saveRSDKDataPack(byte[] data)
 	{
 		if (data == null || data.length < 8 || data.length > 0x40000000)
