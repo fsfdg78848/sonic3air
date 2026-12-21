@@ -579,6 +579,7 @@ void MainMenu::render()
 	}
 	usingRSDKv4Title = mRSDKv4TitleTextureLoaded;
 #endif
+#if defined(PLATFORM_ANDROID)
 	if (usingRSDKv4Title)
 	{
 		drawer.drawRect(Recti(0, 0, 400, 224), Color(0.015f, 0.025f, 0.085f, visibility));
@@ -613,6 +614,7 @@ void MainMenu::render()
 		}
 	}
 	else
+#endif
 	{
 	// A compact 16-bit-inspired front end.  The original RSDKv4 data pack is
 	// intentionally kept external; this renderer uses S3AIR's existing fonts
