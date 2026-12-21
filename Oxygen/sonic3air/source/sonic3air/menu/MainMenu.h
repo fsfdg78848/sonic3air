@@ -72,5 +72,8 @@ private:
 
 #if defined(PLATFORM_ANDROID)
 	std::string mRSDKImportMessage;
+	DrawerTexture mRSDKv4TitleTexture;
+	bool mRSDKv4TitleTextureAttempted = false;
+	bool mRSDKv4TitleTextureLoaded = false;
 #endif
 };
