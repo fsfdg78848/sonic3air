@@ -325,7 +325,7 @@ bool RSDKv4DataPackFileProvider::open(std::vector<uint8> data, std::string& outE
 {
 	if (!mReader.open(data, outError))
 		return false;
-	mData = data;
+	mData = std::move(data);
 	return true;
 }
 
