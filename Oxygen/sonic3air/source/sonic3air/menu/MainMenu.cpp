@@ -23,6 +23,11 @@
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/engine/modding/ModManager.h"
 #include "oxygen/helper/Utils.h"
+#include "oxygen/file/RSDKv4DataPack.h"
+
+#if defined(PLATFORM_ANDROID)
+	#include "oxygen/platform/android/AndroidJavaInterface.h"
+#endif
 
 
 namespace mainmenu
@@ -35,6 +40,7 @@ namespace mainmenu
 		OPTIONS		= 0x10,
 		EXTRAS		= 0x11,
 		MODS		= 0x12,
+		IMPORT_RSDK_DATA = 0x13,
 		EXIT		= 0xff
 	};
 }
@@ -45,13 +51,17 @@ MainMenu::MainMenu(MenuBackground& menuBackground) :
 {
 	// Build up menu structure
 	{
-		mMenuEntries.reserve(6);
+		mMenuEntries.reserve(7);
 		mMenuEntries.addEntry("START GAME", mainmenu::NORMAL_GAME);
 		mMenuEntries.addEntry("STAGE SELECT", mainmenu::ACT_SELECT);
 		mMenuEntries.addEntry("TIME ATTACK", mainmenu::TIME_ATTACK);
 		mMenuEntries.addEntry("HELP & OPTIONS", mainmenu::OPTIONS);
 		mMenuEntries.addEntry("EXTRAS",		 mainmenu::EXTRAS);
 		mMenuEntries.addEntry("MODS",		 mainmenu::MODS);
+
+	#if defined(PLATFORM_ANDROID)
+		mMenuEntries.addEntry("IMPORT RSDKv4 DATA", mainmenu::IMPORT_RSDK_DATA);
+	#endif
 
 	#if !defined(PLATFORM_ANDROID) && !defined(PLATFORM_IOS) && !defined(PLATFORM_WEB)
 		mMenuEntries.addEntry("EXIT",		 mainmenu::EXIT);
@@ -132,6 +142,10 @@ void MainMenu::update(float timeElapsed)
 {
 	GameMenuBase::update(timeElapsed);
 
+#if defined(PLATFORM_ANDROID)
+	updateRSDKDataImport();
+#endif
+
 	mMenuAnimationTime += std::max(timeElapsed, 0.0f);
 	if (mMenuAnimationTime >= 100.0f)
 		mMenuAnimationTime -= 100.0f;
@@ -177,6 +191,10 @@ void MainMenu::update(float timeElapsed)
 
 					case mainmenu::MODS:
 						openMods();
+						break;
+
+					case mainmenu::IMPORT_RSDK_DATA:
+						importRSDKDataPack();
 						break;
 
 					case mainmenu::EXIT:
@@ -265,14 +283,15 @@ void MainMenu::render()
 	drawer.printText(global::mSonicFontC, Recti(0, 22, 400, 24), "SONIC 3 A.I.R.", 4, Color(1.0f, 1.0f, 1.0f, visibility));
 	drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 46, 400, 10), "CLASSIC MENU", 4, Color(0.55f, 0.82f, 1.0f, visibility));
 
-	const int rowTop = 72;
+	const int rowTop = (mMenuEntries.size() > 6) ? 68 : 72;
+	const int rowStep = (mMenuEntries.size() > 6) ? 17 : 18;
 	for (size_t line = 0; line < mMenuEntries.size(); ++line)
 	{
 		const auto& entry = mMenuEntries[line];
 		const std::string& text = entry.mOptions.empty() ? entry.mText : entry.mOptions[entry.mSelectedIndex].mText;
 		const bool isSelected = ((int)line == mMenuEntries.mSelectedEntryIndex);
 		const bool isSelectable = entry.isFullyInteractable();
-		const int py = rowTop + (int)line * 18;
+		const int py = rowTop + (int)line * rowStep;
 		const float selectedAlpha = isSelected ? (0.14f + pulse * 0.12f) : 0.0f;
 
 		if (isSelected)
@@ -287,10 +306,15 @@ void MainMenu::render()
 		const int horizontalNudge = isSelected ? 2 : 0;
 		drawer.printText(global::mSonicFontC, Recti(78 + horizontalNudge, py, 240, 14), text, 4, color);
 		if (line + 1 < mMenuEntries.size())
-			drawer.drawRect(Recti(88, py + 16, 220, 1), Color(0.45f, 0.68f, 0.86f, 0.24f * visibility));
+			drawer.drawRect(Recti(88, py + rowStep - 2, 220, 1), Color(0.45f, 0.68f, 0.86f, 0.24f * visibility));
 	}
 
-	drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 199, 400, 10), "UP / DOWN   SELECT   BACK", 4, Color(0.78f, 0.88f, 0.98f, 0.72f * visibility));
+	const char* footerText = "UP / DOWN   SELECT   BACK";
+#if defined(PLATFORM_ANDROID)
+	if (!mRSDKImportMessage.empty())
+		footerText = mRSDKImportMessage.c_str();
+#endif
+	drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 199, 400, 10), footerText, 4, Color(0.78f, 0.88f, 0.98f, 0.72f * visibility));
 
 	// Version and developer-state indicators remain available in the same place.
 	{
@@ -373,6 +397,39 @@ void MainMenu::openMods()
 	mMenuBackground->openMods();
 	mState = State::FADE_TO_SUBMENU;
 }
+
+#if defined(PLATFORM_ANDROID)
+void MainMenu::importRSDKDataPack()
+{
+	mRSDKImportMessage = "SELECT DATA.RSDK";
+	AndroidJavaInterface::instance().openFileSelectionDialog();
+}
+
+void MainMenu::updateRSDKDataImport()
+{
+	AndroidJavaInterface& android = AndroidJavaInterface::instance();
+	AndroidJavaInterface::FileSelection& selection = android.getFileSelection();
+	if (selection.mDialogResult == AndroidJavaInterface::BinaryDialogResult::SUCCESS)
+	{
+		RSDKv4DataPackReader reader;
+		std::string error;
+		if (reader.open(selection.mFileContent, error))
+		{
+			mRSDKImportMessage = android.saveRSDKDataPack(selection.mFileContent) ? "RSDKv4 DATA IMPORTED" : "RSDKv4 SAVE FAILED";
+		}
+		else
+		{
+			mRSDKImportMessage = "INVALID RSDKv4 DATA";
+		}
+		android.resetFileSelection();
+	}
+	else if (selection.mDialogResult == AndroidJavaInterface::BinaryDialogResult::FAILED)
+	{
+		mRSDKImportMessage = "IMPORT CANCELLED";
+		android.resetFileSelection();
+	}
+}
+#endif
 
 void MainMenu::exitGame()
 {
