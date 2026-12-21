@@ -24,7 +24,10 @@ public:
 		DEFAULT,
 		PIXEL,
 		XBRZ,
-		HQX
+		HQX,
+		NTSC,
+		CRT,
+		SUPER_RESOLUTION
 	};
 
 public:
