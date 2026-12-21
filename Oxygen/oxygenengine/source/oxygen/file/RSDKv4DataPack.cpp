@@ -53,7 +53,8 @@ namespace
 			++paddedLengthBits;
 		const size_t paddedLength = paddedLengthBits / 8;
 
-		std::vector<uint8> stream(paddedLength + 4, 0);
+		// The MD5 round processes a full 64-byte block, including bytes beyond the length field.
+		std::vector<uint8> stream(paddedLength + 64, 0);
 		if (length > 0)
 			memcpy(stream.data(), data, length);
 		stream[length] = 0x80;
