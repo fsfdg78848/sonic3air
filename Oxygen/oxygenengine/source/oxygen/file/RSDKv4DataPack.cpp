@@ -9,7 +9,6 @@
 #include "oxygen/pch.h"
 #include "oxygen/file/RSDKv4DataPack.h"
 
-#include <cctype>
 #include <cstring>
 
 
@@ -49,7 +48,10 @@ namespace
 	{
 		std::string normalized(path);
 		for (char& c : normalized)
-			c = (char)std::tolower((unsigned char)c);
+		{
+			if (c >= 'A' && c <= 'Z')
+				c = (char)(c + ('a' - 'A'));
+		}
 
 		const uint32 lengthBits = (uint32)normalized.size() * 8;
 		size_t paddedLengthBits = (size_t)lengthBits + 1;
