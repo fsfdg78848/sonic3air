@@ -11,6 +11,7 @@
 #include "oxygen/application/menu/settings/SimpleSelection.h"
 #include "oxygen/application/menu/SharedFonts.h"
 #include "oxygen/application/Application.h"
+#include "oxygen/drawing/upscaler/UpscalerCollection.h"
 
 
 void DisplayMenu::init()
@@ -32,24 +33,20 @@ void DisplayMenu::init()
 		.init("Frame Sync", font, buttonSize);
 	addChildWidget(mFrameSyncSelection);
 
-/*
-	createChildWidget<loui::SimpleSelection>()
-		.init("Upscaling", font, buttonSize);
+	const auto& upscalers = UpscalerCollection::instance().getUpscalers();
+	for (size_t index = 0; index < upscalers.size(); ++index)
+	{
+		mScreenFilterSelection.addOption(upscalers[index].mDisplayName, (int32)index);
+	}
+	mScreenFilterSelection.init("Screen Filter", font, buttonSize);
+	addChildWidget(mScreenFilterSelection);
 
-	createChildWidget<loui::SimpleSelection>()
-		.init("Backdrop", font, buttonSize);
-
-	createChildWidget<loui::SimpleSelection>()
-		.init("Screen Filter", font, buttonSize);
-
-	createChildWidget<loui::SimpleSelection>()
-		.init("Scanlines", font, buttonSize);
-*/
 
 	const Configuration& config = Configuration::instance();
 
 	mRendererSelection.setCurrentOptionByValue(config.mRenderMethod);
 	mFrameSyncSelection.setCurrentOptionByValue(config.mFrameSync);
+	mScreenFilterSelection.setCurrentOptionByIndex(UpscalerCollection::instance().getUpscalerIndexByNameHash(config.mScreenFilter.mUpscalerNameHash));
 }
 
 void DisplayMenu::update(loui::UpdateInfo& updateInfo)
@@ -66,5 +63,10 @@ void DisplayMenu::update(loui::UpdateInfo& updateInfo)
 	if (mFrameSyncSelection.wasChanged())
 	{
 		config.mFrameSync = (Configuration::FrameSyncType)mFrameSyncSelection.getCurrentOptionValue();
+	}
+
+	if (mScreenFilterSelection.wasChanged())
+	{
+		UpscalerCollection::instance().setCurrentConfigUpscalerByIndex(mScreenFilterSelection.getCurrentOptionValue());
 	}
 }
