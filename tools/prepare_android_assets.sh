@@ -32,6 +32,18 @@ done
 
 mkdir -p "$TEMPLATE/data"
 
+# The official nativize step searches this Steam-compatible location for the
+# user's privately supplied Sonic 3 & Knuckles ROM. Never stage it in the APK.
+ROM_SOURCE="${S3AIR_ROM_PATH:-}"
+[[ -n "$ROM_SOURCE" && -s "$ROM_SOURCE" ]] || fail "Private ROM input is unavailable. Configure S3AIR_ROM_REPO_TOKEN and check the private idk repository."
+STEAM_ROM="$HOME/.local/share/Steam/steamapps/common/Sega Classics/uncompressed ROMs/Sonic_Knuckles_wSonic3.bin"
+mkdir -p "$(dirname "$STEAM_ROM")"
+cp -f "$ROM_SOURCE" "$STEAM_ROM"
+cleanup_rom() {
+  rm -f "$STEAM_ROM"
+}
+trap cleanup_rom EXIT
+
 # Build the native Linux helper used by the repository's own mastering scripts.
 PARALLEL="$(printenv CMAKE_BUILD_PARALLEL_LEVEL || true)"
 [[ -n "$PARALLEL" ]] || PARALLEL=2
