@@ -59,4 +59,6 @@ private:
 	GameMenuEntries mMenuEntries;
 
 	State mState = State::INACTIVE;
+
+	float mMenuAnimationTime = 0.0f;
 };
