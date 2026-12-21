@@ -56,6 +56,25 @@ void UpscalerCollection::loadUpscalers()
 		upscaler.mLookupTextures.push_back(L"data/shader/hq4x.png");
 	}
 #endif
+
+	// Analog video and display reconstruction filters.
+	{
+		UpscalerDefinition& upscaler = addUpscaler("ntsc", "NTSC");
+		upscaler.addVariant(0, "NTSC Composite").mFilterLinear = true;
+		upscaler.addOpenGLShader(L"data/shader/filter_ntsc.shader", "Standard");
+	}
+
+	{
+		UpscalerDefinition& upscaler = addUpscaler("crt", "CRT");
+		upscaler.addVariant(0, "CRT Display").mFilterLinear = true;
+		upscaler.addOpenGLShader(L"data/shader/filter_crt.shader", "Standard");
+	}
+
+	{
+		UpscalerDefinition& upscaler = addUpscaler("superres", "Super Resolution");
+		upscaler.addVariant(0, "Lanczos-2 Super Resolution");
+		upscaler.addOpenGLShader(L"data/shader/filter_super_resolution.shader", "Standard");
+	}
 }
 
 int UpscalerCollection::getUpscalerIndexByName(std::string_view name) const
