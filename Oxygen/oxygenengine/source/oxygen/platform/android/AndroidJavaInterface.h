@@ -49,6 +49,7 @@
 		void onFileImportFailed();
 		void resetFileSelection();
 		bool saveRSDKDataPack(const std::vector<uint8>& contents);
+		bool loadRSDKDataPack(std::vector<uint8>& outContents);
 
 		void openFileExportDialog(const std::wstring& filename, const std::vector<uint8>& contents);
 
