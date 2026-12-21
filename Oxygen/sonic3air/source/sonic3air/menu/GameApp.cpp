@@ -27,6 +27,10 @@
 #include "oxygen/application/input/InputManager.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/engine/EngineMain.h"
+#include "oxygen/file/RSDKv4DataPack.h"
+#if defined(PLATFORM_ANDROID)
+	#include "oxygen/platform/android/AndroidJavaInterface.h"
+#endif
 #include "oxygen/helper/FileHelper.h"
 #include "oxygen/menu/imgui/ImGuiManager.h"
 #include "oxygen/menu/imgui/implementations/ImGuiFileBrowser.h"
@@ -66,6 +70,16 @@ void GameApp::initialize()
 {
 	// Init shared resources
 	global::loadSharedResources();
+
+#if defined(PLATFORM_ANDROID)
+	// Restore the external RSDKv4 data pack, if the user imported one earlier.
+	std::vector<uint8> rsdkDataPack;
+	if (AndroidJavaInterface::instance().loadRSDKDataPack(rsdkDataPack))
+	{
+		std::string error;
+		mountRSDKv4DataPack(rsdkDataPack, error);
+	}
+#endif
 
 	mGameView = &Application::instance().getGameView();
 	Simulation& simulation = Application::instance().getSimulation();
