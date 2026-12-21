@@ -81,6 +81,7 @@ private:
 	float mDisclaimerVisibility = 0.0f;
 
 #if defined(PLATFORM_ANDROID)
+	DrawerTexture mRSDKv4IntroTitleTexture;
 	DrawerTexture mRSDKv4IntroBoxTexture;
 	DrawerTexture mRSDKv4IntroLogoTexture;
 	std::array<DrawerTexture, 6> mRSDKv4OrbitTextures;
