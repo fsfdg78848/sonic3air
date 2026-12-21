@@ -118,7 +118,8 @@
 		mFileSelection.mPath = wpath.toStdWString();
 
 		mFileSelection.mFileContent.resize(bytes);
-		memcpy(&mFileSelection.mFileContent[0], content, bytes);
+		if (bytes > 0)
+			memcpy(mFileSelection.mFileContent.data(), content, bytes);
 
 		mFileSelection.mDialogResult = BinaryDialogResult::SUCCESS;
 	}
