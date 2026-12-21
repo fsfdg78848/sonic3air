@@ -23,6 +23,7 @@
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/engine/modding/ModManager.h"
 #include "oxygen/helper/Utils.h"
+#include <utility>
 #include "oxygen/file/RSDKv4DataPack.h"
 
 #if defined(PLATFORM_ANDROID)
@@ -419,7 +420,7 @@ void MainMenu::updateRSDKDataImport()
 		{
 			if (android.saveRSDKDataPack(selection.mFileContent))
 			{
-				mRSDKImportMessage = mountRSDKv4DataPack(selection.mFileContent, error) ? "RSDKv4 ASSETS MOUNTED" : "RSDKv4 MOUNT FAILED";
+				mRSDKImportMessage = mountRSDKv4DataPack(std::move(selection.mFileContent), error) ? "RSDKv4 ASSETS MOUNTED" : "RSDKv4 MOUNT FAILED";
 			}
 			else
 			{
