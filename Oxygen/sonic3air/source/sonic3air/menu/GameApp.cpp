@@ -66,10 +66,10 @@ namespace
 		return !decoded.empty();
 	}
 
-	bool loadRSDKv4IntroCover(DrawerTexture& texture)
+	bool loadRSDKv4IntroTexture(DrawerTexture& texture, const wchar_t* filename)
 	{
 		std::vector<uint8> encoded;
-		if (!FTX::FileSystem->readFile(L"data/images/menu/rsdkv4_box_cover.b64", encoded))
+		if (!FTX::FileSystem->readFile(filename, encoded))
 			return false;
 		std::vector<uint8> pngData;
 		if (!decodeBase64Image(encoded, pngData))
@@ -125,16 +125,14 @@ namespace
 		drawer.drawQuad(quad, texture);
 	}
 
-	void drawRSDKv4BoxIntro(Drawer& drawer, DrawerTexture& boxTexture, std::array<DrawerTexture, 6>& orbitTextures, float time, int screenWidth, int screenHeight)
+	void drawRSDKv4BoxIntro(Drawer& drawer, DrawerTexture& boxTexture, DrawerTexture& logoTexture, std::array<DrawerTexture, 6>& orbitTextures, float time, int screenWidth, int screenHeight)
 	{
-		drawer.drawRect(Recti(0, 0, screenWidth, screenHeight), Color(0.018f, 0.035f, 0.095f));
-		drawer.drawRect(Recti(0, screenHeight * 2 / 3, screenWidth, screenHeight / 3), Color(0.035f, 0.055f, 0.105f));
-		const int horizonY = screenHeight * 2 / 3;
-		for (int i = 0; i < 9; ++i)
-		{
-			const int y = horizonY + i * (screenHeight - horizonY) / 9;
-			drawer.drawRect(Recti(0, y, screenWidth, 1), Color(0.16f, 0.22f, 0.34f, 0.22f));
-		}
+		// Match the clip's pale-blue sky, black horizon strip and white floor.
+		const int horizonY = screenHeight * 68 / 100;
+		const int horizonHeight = std::max(5, screenHeight * 6 / 100);
+		drawer.drawRect(Recti(0, 0, screenWidth, horizonY), Color(0.64f, 0.75f, 0.98f));
+		drawer.drawRect(Recti(0, horizonY, screenWidth, horizonHeight), Color(0.0f, 0.0f, 0.0f));
+		drawer.drawRect(Recti(0, horizonY + horizonHeight, screenWidth, screenHeight - horizonY - horizonHeight), Color(1.0f, 1.0f, 1.0f));
 
 		const float introProgress = std::min(std::max(time / 6.2f, 0.0f), 1.0f);
 		const float easedProgress = introProgress * introProgress * (3.0f - 2.0f * introProgress);
@@ -183,13 +181,12 @@ namespace
 			}
 		}
 
-		for (int i = 0; i < 36; ++i)
+		for (int i = 0; i < 24; ++i)
 		{
-			const float angle = (float)i * (2.0f * PI_FLOAT / 36.0f);
-			const IntroPoint3D point = { std::cos(angle) * 93.0f, 38.0f, std::sin(angle) * 43.0f };
+			const float angle = (float)i * (2.0f * PI_FLOAT / 24.0f);
+			const IntroPoint3D point = { std::cos(angle) * 88.0f, 38.0f, std::sin(angle) * 39.0f };
 			const Vec2f p = projectIntroPoint(point, yaw, cameraDistance, focalLength, screenWidth, screenHeight);
-			const float brightness = (i & 1) ? 0.48f : 0.24f;
-			drawer.drawRect(Recti(roundToInt(p.x) - 1, roundToInt(p.y) - 1, 3, 3), Color(0.48f, 0.72f, 1.0f, brightness));
+			drawer.drawRect(Recti(roundToInt(p.x) - 3, roundToInt(p.y) - 1, 7, 3), Color(0.88f, 0.035f, 0.055f));
 		}
 
 		drawer.drawRect(Recti(screenWidth / 2 - 72, screenHeight * 4 / 5, 144, 7), Color(0.0f, 0.0f, 0.0f, 0.38f));
@@ -197,6 +194,15 @@ namespace
 		const float halfHeight = 50.0f;
 		const float halfDepth = 5.5f;
 		const float centerY = -3.0f;
+		float boxOffsetX = 0.0f;
+		float boxOffsetY = 0.0f;
+		if (time > 6.6f && time < 8.4f)
+		{
+			const float logoPhase = (time - 6.6f) / 1.8f;
+			const float shift = std::sin(logoPhase * PI_FLOAT);
+			boxOffsetX = -screenWidth * 0.15f * shift;
+			boxOffsetY = -screenHeight * 0.025f * shift;
+		}
 
 		const IntroPoint3D top3D[4] =
 		{
@@ -208,6 +214,11 @@ namespace
 		Vec2f top[4];
 		for (int i = 0; i < 4; ++i)
 			top[i] = projectIntroPoint(top3D[i], yaw, cameraDistance, focalLength, screenWidth, screenHeight);
+		for (int i = 0; i < 4; ++i)
+		{
+			top[i].x += boxOffsetX;
+			top[i].y += boxOffsetY;
+		}
 		drawIntroSolidQuad(drawer, top, Color(0.72f, 0.66f, 0.48f));
 
 		const IntroPoint3D side3D[4] =
@@ -220,6 +231,11 @@ namespace
 		Vec2f side[4];
 		for (int i = 0; i < 4; ++i)
 			side[i] = projectIntroPoint(side3D[i], yaw, cameraDistance, focalLength, screenWidth, screenHeight);
+		for (int i = 0; i < 4; ++i)
+		{
+			side[i].x += boxOffsetX;
+			side[i].y += boxOffsetY;
+		}
 		drawIntroSolidQuad(drawer, side, Color(0.30f, 0.035f, 0.045f));
 
 		const IntroPoint3D frontBorder3D[4] =
@@ -232,6 +248,11 @@ namespace
 		Vec2f frontBorder[4];
 		for (int i = 0; i < 4; ++i)
 			frontBorder[i] = projectIntroPoint(frontBorder3D[i], yaw, cameraDistance, focalLength, screenWidth, screenHeight);
+		for (int i = 0; i < 4; ++i)
+		{
+			frontBorder[i].x += boxOffsetX;
+			frontBorder[i].y += boxOffsetY;
+		}
 		drawIntroSolidQuad(drawer, frontBorder, Color(0.035f, 0.018f, 0.028f));
 
 		if (boxTexture.isValid())
@@ -248,13 +269,27 @@ namespace
 			Vec2f cover[4];
 			for (int i = 0; i < 4; ++i)
 				cover[i] = projectIntroPoint(cover3D[i], yaw, cameraDistance, focalLength, screenWidth, screenHeight);
+			for (int i = 0; i < 4; ++i)
+			{
+				cover[i].x += boxOffsetX;
+				cover[i].y += boxOffsetY;
+			}
 			drawIntroTexturedQuad(drawer, boxTexture, cover);
+		}
+
+		if (logoTexture.isValid() && time >= 6.65f && time <= 8.45f)
+		{
+			const float fadeIn = std::min((time - 6.65f) / 0.35f, 1.0f);
+			const float fadeOut = std::min((8.45f - time) / 0.35f, 1.0f);
+			const float alpha = std::max(0.0f, std::min(fadeIn, fadeOut));
+			const Rectf logoRect(screenWidth * 0.53f, screenHeight * 0.30f, screenWidth * 0.34f, screenHeight * 0.29f);
+			drawer.drawRect(logoRect, logoTexture, Color(1.0f, 1.0f, 1.0f, alpha));
 		}
 
 		if (time >= 6.65f && (((int)((time - 6.65f) * 2.0f) & 1) == 0))
 		{
-			drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, screenHeight - 27, screenWidth, 15), "TOUCH TO START", 4,
-				Color(1.0f, 0.91f, 0.56f, 0.95f));
+			drawer.printText(global::mOxyfontSmallNoOutline, Recti(roundToInt(screenWidth * 0.43f), screenHeight - 27, roundToInt(screenWidth * 0.40f), 15), "TOUCH TO START", 4,
+				Color(0.015f, 0.025f, 0.08f, 0.98f));
 		}
 	}
 }
@@ -459,7 +494,7 @@ void GameApp::render()
 	{
 		const Recti screenRect = VideoOut::instance().getScreenRect();
 		drawer.setSamplingMode(SamplingMode::BILINEAR);
-		drawRSDKv4BoxIntro(drawer, mRSDKv4IntroBoxTexture, mRSDKv4OrbitTextures, mRSDKv4IntroTime, screenRect.width, screenRect.height);
+		drawRSDKv4BoxIntro(drawer, mRSDKv4IntroBoxTexture, mRSDKv4IntroLogoTexture, mRSDKv4OrbitTextures, mRSDKv4IntroTime, screenRect.width, screenRect.height);
 		drawer.setSamplingMode(SamplingMode::POINT);
 	}
 #endif
@@ -656,7 +691,7 @@ void GameApp::gotoPhase(int phaseNumber)
 		{
 			// Show the imported RSDKv4 box-art intro before opening the S3AIR menu.
 #if defined(PLATFORM_ANDROID)
-			if (isRSDKv4DataPackMounted() && !mRSDKv4IntroShown && loadRSDKv4IntroCover(mRSDKv4IntroBoxTexture))
+			if (isRSDKv4DataPackMounted() && !mRSDKv4IntroShown && loadRSDKv4IntroTexture(mRSDKv4IntroBoxTexture, L"data/images/menu/rsdkv4_box_cover.b64"))
 			{
 				static const wchar_t* orbitImagePaths[6] =
 				{
@@ -669,6 +704,7 @@ void GameApp::gotoPhase(int phaseNumber)
 				};
 				for (size_t i = 0; i < mRSDKv4OrbitTextures.size(); ++i)
 					FileHelper::loadTexture(mRSDKv4OrbitTextures[i], orbitImagePaths[i], false);
+				loadRSDKv4IntroTexture(mRSDKv4IntroLogoTexture, L"data/images/menu/rsdkv4_sonic_logo.b64");
 				mRSDKv4IntroShown = true;
 				mRSDKv4IntroTime = 0.0f;
 				mCurrentState = State::RSDKV4_BOX_INTRO;
