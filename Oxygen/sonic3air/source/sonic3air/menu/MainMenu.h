@@ -9,6 +9,7 @@
 #pragma once
 
 #include "sonic3air/menu/GameMenuBase.h"
+#include "oxygen/drawing/DrawerTexture.h"
 
 #include <string>
 
