@@ -128,6 +128,18 @@
 		mFileSelection.mDialogResult = BinaryDialogResult::FAILED;
 	}
 
+	void AndroidJavaInterface::resetFileSelection()
+	{
+		mFileSelection.mDialogResult = BinaryDialogResult::INACTIVE;
+		mFileSelection.mPath.clear();
+		mFileSelection.mFileContent.clear();
+	}
+
+	bool AndroidJavaInterface::saveRSDKDataPack(const std::vector<uint8>& contents)
+	{
+		return AndroidJNIHelper().callBoolMethod("saveRSDKDataPack", contents);
+	}
+
 
 	void AndroidJavaInterface::openFileExportDialog(const std::wstring& filename, const std::vector<uint8>& contents)
 	{
