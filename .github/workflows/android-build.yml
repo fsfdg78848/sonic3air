@@ -195,7 +195,7 @@ jobs:
           repository: fsfdg78848/idk
           ref: main
           token: ${{ secrets.S3AIR_ROM_REPO_TOKEN }}
-          path: ${{ runner.temp }}/s3air-private-rom
+          path: ${{ github.workspace }}/.private-rom
           sparse-checkout: Sonic_Knuckles_wSonic3.bin
           sparse-checkout-cone-mode: false
 
@@ -204,7 +204,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rom="${{ runner.temp }}/s3air-private-rom/Sonic_Knuckles_wSonic3.bin"
+          rom="${{ github.workspace }}/.private-rom/Sonic_Knuckles_wSonic3.bin"
           test -s "$rom" || { echo "Private ROM input is missing or empty."; exit 1; }
           if head -c 128 "$rom" | LC_ALL=C grep -aEiq '<!doctype html|<html|access denied|sign in'; then
             echo "Private ROM checkout did not return a binary file."
@@ -221,6 +221,12 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/prepare_android_assets.sh
+
+      - name: Remove private ROM checkout
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.private-rom"
 
       - name: Confirm staged Android runtime assets
         if: steps.android_sdk.outputs.ndk_ready == 'true'
