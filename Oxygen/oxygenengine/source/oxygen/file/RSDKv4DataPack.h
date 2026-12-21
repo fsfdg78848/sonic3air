@@ -28,7 +28,7 @@ public:
 	};
 
 public:
-	bool open(std::vector<uint8> data, std::string& outError);
+	bool open(const std::vector<uint8>& data, std::string& outError);
 	bool lookupPath(std::string_view path, Entry& outEntry) const;
 	bool readPath(const std::vector<uint8>& data, std::string_view path, std::vector<uint8>& outData, std::string& outError) const;
 
@@ -45,7 +45,7 @@ private:
 class RSDKv4DataPackFileProvider : public rmx::FileProvider
 {
 public:
-	bool open(const std::vector<uint8>& data, std::string& outError);
+	bool open(std::vector<uint8> data, std::string& outError);
 
 	bool exists(const std::wstring& path) override;
 	bool isFile(const std::wstring& path) override;
