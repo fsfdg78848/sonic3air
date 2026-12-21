@@ -46,10 +46,10 @@ MainMenu::MainMenu(MenuBackground& menuBackground) :
 	// Build up menu structure
 	{
 		mMenuEntries.reserve(6);
-		mMenuEntries.addEntry("NORMAL GAME", mainmenu::NORMAL_GAME);
-		mMenuEntries.addEntry("ACT SELECT",  mainmenu::ACT_SELECT);
+		mMenuEntries.addEntry("START GAME", mainmenu::NORMAL_GAME);
+		mMenuEntries.addEntry("STAGE SELECT", mainmenu::ACT_SELECT);
 		mMenuEntries.addEntry("TIME ATTACK", mainmenu::TIME_ATTACK);
-		mMenuEntries.addEntry("OPTIONS",	 mainmenu::OPTIONS);
+		mMenuEntries.addEntry("HELP & OPTIONS", mainmenu::OPTIONS);
 		mMenuEntries.addEntry("EXTRAS",		 mainmenu::EXTRAS);
 		mMenuEntries.addEntry("MODS",		 mainmenu::MODS);
 
@@ -131,6 +131,10 @@ void MainMenu::keyboard(const rmx::KeyboardEvent& ev)
 void MainMenu::update(float timeElapsed)
 {
 	GameMenuBase::update(timeElapsed);
+
+	mMenuAnimationTime += std::max(timeElapsed, 0.0f);
+	if (mMenuAnimationTime >= 100.0f)
+		mMenuAnimationTime -= 100.0f;
 
 	// Don't react to input during transitions
 	if (mState == State::SHOW)
@@ -241,49 +245,58 @@ void MainMenu::render()
 	GuiBase::render();
 
 	Drawer& drawer = EngineMain::instance().getDrawer();
+	const float visibility = saturate(mVisibility);
+	const float pulse = 0.5f + 0.5f * std::sin(mMenuAnimationTime * 5.0f);
 
-	const int positionY[] = { 31, 58, 85,  125, 146, 167,  195 };
+	// A compact 16-bit-inspired front end.  The original RSDKv4 data pack is
+	// intentionally kept external; this renderer uses S3AIR's existing fonts
+	// and menu actions instead of copying proprietary source artwork into the repo.
+	drawer.drawRect(Recti(0, 0, 400, 224), Color(0.02f, 0.05f, 0.16f, 0.18f * visibility));
+
+	// Framed menu panel with a restrained blue / gold palette.
+	drawer.drawRect(Recti(58, 63, 284, 132), Color(0.0f, 0.0f, 0.0f, 0.42f * visibility));
+	drawer.drawRect(Recti(55, 60, 284, 132), Color(0.02f, 0.12f, 0.30f, 0.84f * visibility));
+	drawer.drawRect(Recti(55, 60, 284, 2), Color(0.35f, 0.75f, 1.0f, visibility));
+	drawer.drawRect(Recti(55, 190, 284, 2), Color(0.35f, 0.75f, 1.0f, visibility));
+	drawer.drawRect(Recti(55, 60, 2, 132), Color(0.35f, 0.75f, 1.0f, visibility));
+	drawer.drawRect(Recti(337, 60, 2, 132), Color(0.35f, 0.75f, 1.0f, visibility));
+
+	// Keep S3AIR branding, but present it in a classic title-menu hierarchy.
+	drawer.printText(global::mSonicFontC, Recti(0, 22, 400, 24), "SONIC 3 A.I.R.", 4, Color(1.0f, 1.0f, 1.0f, visibility));
+	drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 46, 400, 10), "CLASSIC MENU", 4, Color(0.55f, 0.82f, 1.0f, visibility));
+
+	const int rowTop = 72;
 	for (size_t line = 0; line < mMenuEntries.size(); ++line)
 	{
-		bool isMainEntry = (line < 3);
-
 		const auto& entry = mMenuEntries[line];
 		const std::string& text = entry.mOptions.empty() ? entry.mText : entry.mOptions[entry.mSelectedIndex].mText;
-
-		const int lineOffset = (mState < State::SHOW) ? (int)(mMenuEntries.size() - 1 - line) : (int)line;
-		const int px = (isMainEntry ? 218 : 232) + roundToInt(saturate(1.0f - mVisibility - lineOffset * 0.1f) * 200.0f - mMenuEntries[line].mAnimation.mVisibility * 10.0f);
-		const int py = positionY[line];
 		const bool isSelected = ((int)line == mMenuEntries.mSelectedEntryIndex);
 		const bool isSelectable = entry.isFullyInteractable();
-		const Color colorBG = isSelectable ? (isSelected ? Color(1.0f, 1.0f, 0.5f, mVisibility) : Color(0.5f, 0.75f, 1.0f, mVisibility)) : Color(0.4f, 0.4f, 0.4f, mVisibility * 0.25f);
-		const Color color   = isSelectable ? (isSelected ? Color(1.0f, 1.0f, 0.0f, mVisibility) : Color(1.0f, 1.0f, 1.0f, mVisibility)) : Color(0.4f, 0.4f, 0.4f, mVisibility * 0.75f);
+		const int py = rowTop + (int)line * 18;
+		const float selectedAlpha = isSelected ? (0.14f + pulse * 0.12f) : 0.0f;
 
-		const int underlineOffset = isMainEntry ? 15 : 9;
-		drawer.drawRect(Recti(px-6, py+underlineOffset+1, 250, 3), Color(0.0f, 0.0f, 0.0f, colorBG.a * mVisibility));	// Squared alpha for the shadow is intentional
-		drawer.drawRect(Recti(px-7, py+underlineOffset, 250, 3), colorBG);
+		if (isSelected)
+		{
+			drawer.drawRect(Recti(70, py - 1, 256, 16), Color(0.92f, 0.67f, 0.08f, selectedAlpha * visibility));
+			drawer.drawRect(Recti(70, py - 1, 3, 16), Color(1.0f, 0.88f, 0.24f, visibility));
+			drawer.drawRect(Recti(323, py - 1, 3, 16), Color(1.0f, 0.88f, 0.24f, visibility));
+		}
 
-		if (isMainEntry)
-		{
-			drawer.printText(global::mSonicFontC, Recti(px, py, 200, 18), text, 4, color);
-		}
-		else
-		{
-			DrawerPrintOptions printOptions;
-			printOptions.mAlignment = 4;
-			printOptions.mTintColor = color;
-			printOptions.mSpacing = 1;
-			drawer.printText(global::mOxyfontRegular, Recti(px, py, 200, 10), text, printOptions);
-		}
+		const Color color = !isSelectable ? Color(0.48f, 0.55f, 0.62f, 0.45f * visibility) :
+			(isSelected ? Color(1.0f, 0.96f, 0.60f, visibility) : Color(0.94f, 0.97f, 1.0f, 0.92f * visibility));
+		const int horizontalNudge = isSelected ? 2 : 0;
+		drawer.printText(global::mSonicFontC, Recti(78 + horizontalNudge, py, 240, 14), text, 4, color);
+		if (line + 1 < mMenuEntries.size())
+			drawer.drawRect(Recti(88, py + 16, 220, 1), Color(0.45f, 0.68f, 0.86f, 0.24f * visibility));
 	}
 
-	// Version info
+	drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 199, 400, 10), "UP / DOWN   SELECT   BACK", 4, Color(0.78f, 0.88f, 0.98f, 0.72f * visibility));
+
+	// Version and developer-state indicators remain available in the same place.
 	{
-		// Make place for FPS display if it's shown
 		int px = (int)(mRect.width - ((Configuration::instance().mPerformanceDisplay != 0) ? 32 : 2) + (1.0f - mVisibility) * 100.0f);
 		std::wstring text = L"\x02c5" BUILD_STRING L" " BUILD_VARIANT;
 		drawer.printText(global::mSmallfont, Vec2i(px, 1), text, 3, Color(0.2f, 0.2f, 0.2f, mVisibility * 0.3f));
-
-		// Show whether dev mode is active, or one of the non-default glitch fix settings
 		px -= 6 + global::mSmallfont.getWidth(text);
 		if (EngineMain::getDelegate().useDeveloperFeatures())
 		{
