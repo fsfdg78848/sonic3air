@@ -30,7 +30,6 @@ jobs:
               "framework/external/sdl/SDL2/include/SDL.h",
               "framework/external/sdl/SDL2/CMakeLists.txt",
               "framework/external/sdl/SDL2/include/SDL_config.h.cmake",
-              "framework/include/sdl/SDL.h",
               "Oxygen/sonic3air/build/_android/app/jni/CMakeLists.txt",
               "Oxygen/sonic3air/build/_android/app/build.gradle",
               "Oxygen/sonic3air/build/_android/build.gradle",
@@ -51,6 +50,7 @@ jobs:
           if missing:
               print("Missing required paths:", *missing, sep="\n  - ")
               sys.exit(1)
+
           android_dir = root / "Oxygen/sonic3air/build/_android"
           cmake_path = android_dir / "app/jni/CMakeLists.txt"
           cmake_text = cmake_path.read_text(encoding="utf-8")
@@ -58,6 +58,7 @@ jobs:
           root_gradle = (android_dir / "build.gradle").read_text(encoding="utf-8")
           wrapper = (android_dir / "gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
           daemon_jvm = (android_dir / "gradle/gradle-daemon-jvm.properties").read_text(encoding="utf-8")
+
           workspace_match = re.search(r"set\(WORKSPACE_DIR\s+([^)]+)\)", cmake_text)
           if not workspace_match:
               sys.exit("Android CMakeLists.txt does not define WORKSPACE_DIR")
@@ -70,6 +71,7 @@ jobs:
               sys.exit("Android CMake no longer includes SDL/include")
           if not re.search(r"path\s+['\"]jni/CMakeLists\.txt['\"]", app_gradle):
               sys.exit("Gradle externalNativeBuild path is not app/jni/CMakeLists.txt")
+
           expected_ndk = os.environ["NDK_VERSION"]
           ndk_match = re.search(r'ndkVersion\s+["]([^"]+)["]', app_gradle)
           if not ndk_match or ndk_match.group(1) != expected_ndk:
@@ -78,6 +80,8 @@ jobs:
               sys.exit("Android Gradle Plugin version differs from repository configuration")
           if not re.search(r"compileSdkVersion\s+36", app_gradle):
               sys.exit("Expected compile SDK 36 was not found")
+
+          # Preserve the complete ABI list from this fork. Do not narrow it for CI.
           uncommented_gradle = re.sub(r"(?m)^\s*//.*$", "", app_gradle)
           abi_match = re.search(r"abiFilters\s+([^\n]+)", uncommented_gradle)
           if not abi_match:
@@ -89,12 +93,13 @@ jobs:
               sys.exit("Unexpected Gradle wrapper version")
           if "toolchainVersion=21" not in daemon_jvm:
               sys.exit("Expected Gradle daemon JVM toolchain version 21 was not found")
-          print("SDL2 headers and sources: present in repository")
+
+          print("SDL2 headers and sources: present inside framework/external/sdl/SDL2")
           print("Android CMake: uses vendored SDL2 through add_subdirectory")
           print("WORKSPACE_DIR: resolves to repository root")
           print("Gradle: 9.7.1; Android Gradle Plugin: 9.2.1; NDK: " + expected_ndk)
           print("Project ABI list preserved: " + ", ".join(project_abis))
-          print("Data, scripts, config.json, and shader source paths: present")
+          print("Data, scripts, config.json, and shader paths: present")
           print("Static configuration/path checks passed; no C++ or APK build is claimed.")
           PY
   android-build:
@@ -127,7 +132,7 @@ jobs:
           ndk_dir="${ANDROID_HOME}/ndk/${NDK_VERSION}"
           if [[ -f "${ndk_dir}/build/cmake/android.toolchain.cmake" && -x "${ndk_dir}/ndk-build" ]]; then
             echo "ndk_ready=true" >> "${GITHUB_OUTPUT}"
-            echo "Project NDK is ready at ${ndk_dir}; sdkmanager exit code: ${install_status}."
+            echo "Project NDK ready at ${ndk_dir}; sdkmanager exit code: ${install_status}."
           else
             echo "ndk_ready=false" >> "${GITHUB_OUTPUT}"
             echo "Project NDK unavailable; APK build will be skipped."
