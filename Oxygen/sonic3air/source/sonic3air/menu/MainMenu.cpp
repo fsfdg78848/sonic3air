@@ -417,7 +417,14 @@ void MainMenu::updateRSDKDataImport()
 		std::string error;
 		if (reader.open(selection.mFileContent, error))
 		{
-			mRSDKImportMessage = android.saveRSDKDataPack(selection.mFileContent) ? "RSDKv4 DATA IMPORTED" : "RSDKv4 SAVE FAILED";
+			if (android.saveRSDKDataPack(selection.mFileContent))
+			{
+				mRSDKImportMessage = mountRSDKv4DataPack(selection.mFileContent, error) ? "RSDKv4 ASSETS MOUNTED" : "RSDKv4 MOUNT FAILED";
+			}
+			else
+			{
+				mRSDKImportMessage = "RSDKv4 SAVE FAILED";
+			}
 		}
 		else
 		{
