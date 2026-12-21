@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <rmxbase.h>
+
 #include <array>
 #include <string>
 #include <string_view>
