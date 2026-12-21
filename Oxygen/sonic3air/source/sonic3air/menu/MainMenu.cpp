@@ -24,6 +24,8 @@
 #include "oxygen/engine/modding/ModManager.h"
 #include "oxygen/helper/Utils.h"
 #include "oxygen/helper/FileHelper.h"
+#include <array>
+#include <cstring>
 #include <utility>
 #include "oxygen/file/RSDKv4DataPack.h"
 
@@ -47,6 +49,299 @@ namespace mainmenu
 	};
 }
 
+
+
+namespace
+{
+	bool readGifSubBlocks(const std::vector<uint8>& data, size_t& position, std::vector<uint8>& output)
+	{
+		while (position < data.size())
+		{
+			const uint8 blockSize = data[position++];
+			if (blockSize == 0)
+				return true;
+			if (position + blockSize > data.size() || output.size() + blockSize > 32 * 1024 * 1024)
+				return false;
+			output.insert(output.end(), data.begin() + position, data.begin() + position + blockSize);
+			position += blockSize;
+		}
+		return false;
+	}
+
+	bool decodeGifLZW(const std::vector<uint8>& compressed, int minimumCodeSize, size_t expectedPixels, std::vector<uint8>& pixels)
+	{
+		if (minimumCodeSize < 2 || minimumCodeSize > 8 || expectedPixels == 0 || expectedPixels > 16 * 1024 * 1024)
+			return false;
+
+		const int clearCode = 1 << minimumCodeSize;
+		const int endCode = clearCode + 1;
+		std::array<uint16, 4096> prefix = {};
+		std::array<uint8, 4096> suffix = {};
+		std::array<uint8, 4097> stack = {};
+		for (int i = 0; i < clearCode; ++i)
+			suffix[i] = (uint8)i;
+
+		int codeSize = minimumCodeSize + 1;
+		int nextCode = endCode + 1;
+		int oldCode = -1;
+		uint8 firstCharacter = 0;
+		size_t bitPosition = 0;
+		pixels.clear();
+		pixels.reserve(expectedPixels);
+
+		auto readCode = [&]() -> int
+		{
+			if (bitPosition + (size_t)codeSize > compressed.size() * 8)
+				return -1;
+			int code = 0;
+			for (int bit = 0; bit < codeSize; ++bit)
+			{
+				const size_t sourceBit = bitPosition + bit;
+				code |= ((compressed[sourceBit >> 3] >> (sourceBit & 7)) & 1) << bit;
+			}
+			bitPosition += codeSize;
+			return code;
+		};
+
+		while (true)
+		{
+			const int code = readCode();
+			if (code < 0)
+				return false;
+			if (code == clearCode)
+			{
+				codeSize = minimumCodeSize + 1;
+				nextCode = endCode + 1;
+				oldCode = -1;
+				continue;
+			}
+			if (code == endCode)
+				break;
+
+			if (oldCode < 0)
+			{
+				if (code >= clearCode)
+					return false;
+				pixels.push_back(suffix[code]);
+				firstCharacter = suffix[code];
+				oldCode = code;
+				if (pixels.size() > expectedPixels)
+					return false;
+				continue;
+			}
+
+			const int inputCode = code;
+			size_t stackSize = 0;
+			int currentCode = code;
+			if (code == nextCode)
+			{
+				stack[stackSize++] = firstCharacter;
+				currentCode = oldCode;
+			}
+			else if (code > nextCode)
+			{
+				return false;
+			}
+
+			while (currentCode >= clearCode)
+			{
+				if (currentCode < endCode + 1 || currentCode >= nextCode || stackSize >= stack.size())
+					return false;
+				stack[stackSize++] = suffix[currentCode];
+				currentCode = prefix[currentCode];
+			}
+			if (currentCode < 0 || currentCode >= clearCode || stackSize >= stack.size())
+				return false;
+
+			firstCharacter = suffix[currentCode];
+			stack[stackSize++] = firstCharacter;
+			while (stackSize > 0)
+			{
+				pixels.push_back(stack[--stackSize]);
+				if (pixels.size() > expectedPixels)
+					return false;
+			}
+
+			if (nextCode < 4096)
+			{
+				prefix[nextCode] = (uint16)oldCode;
+				suffix[nextCode] = firstCharacter;
+				++nextCode;
+				if (nextCode == (1 << codeSize) && codeSize < 12)
+					++codeSize;
+			}
+			oldCode = inputCode;
+		}
+		return pixels.size() == expectedPixels;
+	}
+
+	bool decodeRSDKv4Gif(Bitmap& bitmap, const std::vector<uint8>& data)
+	{
+		if (data.size() < 13 || (memcmp(data.data(), "GIF87a", 6) != 0 && memcmp(data.data(), "GIF89a", 6) != 0))
+			return false;
+
+		auto readLE16 = [&](size_t position) -> uint16
+		{
+			return (uint16)data[position] | ((uint16)data[position + 1] << 8);
+		};
+
+		const int canvasWidth = readLE16(6);
+		const int canvasHeight = readLE16(8);
+		if (canvasWidth <= 0 || canvasHeight <= 0 || canvasWidth > 4096 || canvasHeight > 4096 ||
+			(size_t)canvasWidth * canvasHeight > 16 * 1024 * 1024)
+			return false;
+
+		size_t position = 13;
+		const uint8 screenFlags = data[10];
+		std::vector<uint32> globalPalette;
+		if ((screenFlags & 0x80) != 0)
+		{
+			const size_t colorCount = (size_t)1 << ((screenFlags & 0x07) + 1);
+			if (position + colorCount * 3 > data.size())
+				return false;
+			globalPalette.resize(colorCount);
+			for (size_t i = 0; i < colorCount; ++i)
+			{
+				const uint8 red = data[position++];
+				const uint8 green = data[position++];
+				const uint8 blue = data[position++];
+				globalPalette[i] = 0xff000000u | ((uint32)blue << 16) | ((uint32)green << 8) | red;
+			}
+		}
+
+		bool transparent = false;
+		uint8 transparentIndex = 0;
+		while (position < data.size())
+		{
+			const uint8 marker = data[position++];
+			if (marker == 0x3b)
+				return false;
+			if (marker == 0x21)
+			{
+				if (position >= data.size())
+					return false;
+				const uint8 extensionLabel = data[position++];
+				if (extensionLabel == 0xf9)
+				{
+					if (position >= data.size())
+						return false;
+					const uint8 blockSize = data[position++];
+					if (position + blockSize >= data.size())
+						return false;
+					if (blockSize >= 4)
+					{
+						transparent = (data[position] & 0x01) != 0;
+						transparentIndex = data[position + 3];
+					}
+					position += blockSize;
+					if (data[position++] != 0)
+						return false;
+				}
+				else
+				{
+					std::vector<uint8> ignored;
+					if (!readGifSubBlocks(data, position, ignored))
+						return false;
+				}
+				continue;
+			}
+			if (marker != 0x2c || position + 9 > data.size())
+				return false;
+
+			const int imageLeft = readLE16(position);
+			const int imageTop = readLE16(position + 2);
+			const int imageWidth = readLE16(position + 4);
+			const int imageHeight = readLE16(position + 6);
+			const uint8 imageFlags = data[position + 8];
+			position += 9;
+			if (imageWidth <= 0 || imageHeight <= 0 || imageLeft + imageWidth > canvasWidth || imageTop + imageHeight > canvasHeight ||
+				(size_t)imageWidth * imageHeight > 16 * 1024 * 1024)
+				return false;
+
+			std::vector<uint32> palette = globalPalette;
+			if ((imageFlags & 0x80) != 0)
+			{
+				const size_t colorCount = (size_t)1 << ((imageFlags & 0x07) + 1);
+				if (position + colorCount * 3 > data.size())
+					return false;
+				palette.resize(colorCount);
+				for (size_t i = 0; i < colorCount; ++i)
+				{
+					const uint8 red = data[position++];
+					const uint8 green = data[position++];
+					const uint8 blue = data[position++];
+					palette[i] = 0xff000000u | ((uint32)blue << 16) | ((uint32)green << 8) | red;
+				}
+			}
+			if (palette.empty() || position >= data.size())
+				return false;
+
+			const int minimumCodeSize = data[position++];
+			std::vector<uint8> compressed;
+			if (!readGifSubBlocks(data, position, compressed))
+				return false;
+
+			std::vector<uint8> indices;
+			const size_t pixelCount = (size_t)imageWidth * imageHeight;
+			if (!decodeGifLZW(compressed, minimumCodeSize, pixelCount, indices))
+				return false;
+
+			bitmap.create(canvasWidth, canvasHeight, 0);
+			size_t pixelIndex = 0;
+			auto copyRow = [&](int targetRow) -> bool
+			{
+				for (int x = 0; x < imageWidth; ++x)
+				{
+					const uint8 colorIndex = indices[pixelIndex++];
+					if (colorIndex >= palette.size())
+						return false;
+					if (!transparent || colorIndex != transparentIndex)
+						bitmap.setPixel(imageLeft + x, imageTop + targetRow, palette[colorIndex]);
+				}
+				return true;
+			};
+
+			if ((imageFlags & 0x40) != 0)
+			{
+				const int starts[4] = { 0, 4, 2, 1 };
+				const int steps[4] = { 8, 8, 4, 2 };
+				for (int pass = 0; pass < 4; ++pass)
+				{
+					for (int y = starts[pass]; y < imageHeight; y += steps[pass])
+					{
+						if (!copyRow(y))
+							return false;
+					}
+				}
+			}
+			else
+			{
+				for (int y = 0; y < imageHeight; ++y)
+				{
+					if (!copyRow(y))
+						return false;
+				}
+			}
+			return pixelIndex == pixelCount;
+		}
+
+		return false;
+	}
+
+	bool loadRSDKv4GifTexture(DrawerTexture& texture, const std::wstring& path)
+	{
+		std::vector<uint8> content;
+		if (!FTX::FileSystem->readFile(path, content) || content.empty())
+			return false;
+
+		Bitmap bitmap;
+		if (!decodeRSDKv4Gif(bitmap, content))
+			return false;
+		texture.accessBitmap().swap(bitmap);
+		texture.bitmapUpdated();
+		return true;
+	}
+}
 
 MainMenu::MainMenu(MenuBackground& menuBackground) :
 	mMenuBackground(&menuBackground)
@@ -277,7 +572,7 @@ void MainMenu::render()
 	if (isRSDKv4DataPackMounted() && !mRSDKv4TitleTextureAttempted)
 	{
 		mRSDKv4TitleTextureAttempted = true;
-		mRSDKv4TitleTextureLoaded = FileHelper::loadTexture(mRSDKv4TitleTexture, L"RSDKv4/Data/Sprites/Title/Title.gif", false);
+		mRSDKv4TitleTextureLoaded = loadRSDKv4GifTexture(mRSDKv4TitleTexture, L"RSDKv4/Data/Sprites/Title/Title.gif");
 		mRSDKImportMessage = mRSDKv4TitleTextureLoaded ? "RSDKv4 TITLE ART READY" : "RSDKv4 TITLE ART NOT FOUND";
 	}
 	usingRSDKv4Title = mRSDKv4TitleTextureLoaded;
