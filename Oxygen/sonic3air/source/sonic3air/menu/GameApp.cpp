@@ -77,7 +77,7 @@ void GameApp::initialize()
 	if (AndroidJavaInterface::instance().loadRSDKDataPack(rsdkDataPack))
 	{
 		std::string error;
-		mountRSDKv4DataPack(rsdkDataPack, error);
+		mountRSDKv4DataPack(std::move(rsdkDataPack), error);
 	}
 #endif
 
