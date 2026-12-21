@@ -134,6 +134,18 @@
 		mEnv->CallVoidMethod(mActivity, methodId, *stringA, *byteArrayB);
 	}
 
+	bool AndroidJNIHelper::callBoolMethod(const char* methodName, const std::vector<uint8>& data)
+	{
+		JNIByteArrayParam byteArray(mEnv, data);
+		if (!byteArray.isValid())
+			return false;
+
+		static const std::string signature = JNITypeSignatureHelper::getMethodSignature<bool>(*byteArray);
+		jmethodID methodId = mEnv->GetMethodID(mActivityClass, methodName, signature.c_str());
+		jboolean result = mEnv->CallBooleanMethod(mActivity, methodId, *byteArray);
+		return (result != 0);
+	}
+
 	bool AndroidJNIHelper::callBoolMethod(const char* methodName)
 	{
 		static const std::string signature = JNITypeSignatureHelper::getMethodSignature<bool>();
