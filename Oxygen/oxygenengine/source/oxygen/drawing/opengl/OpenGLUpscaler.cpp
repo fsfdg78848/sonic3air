@@ -106,6 +106,17 @@ void OpenGLUpscaler::renderImage(const Recti& rect, GLuint textureHandle, Vec2i 
 			}
 			break;
 		}
+
+		case Type::NTSC:
+		case Type::CRT:
+		case Type::SUPER_RESOLUTION:
+		{
+			if (!mDefinition.mVariants.empty())
+				variant = &mDefinition.mVariants[0];
+			if (!mShaders.empty())
+				upscaleShader = &mShaders[0];
+			break;
+		}
 	}
 
 	const bool filterLinear = (nullptr != variant) && variant->mFilterLinear;

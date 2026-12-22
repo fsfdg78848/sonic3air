@@ -18,6 +18,9 @@
 #include "oxygen/simulation/EmulatorInterface.h"
 #include "oxygen/simulation/LemonScriptRuntime.h"
 
+#include <cwctype>
+#include <memory>
+
 #ifdef DEBUG
 	// Notes on sprite dumping:
 	//  - Sprite dumping will not replace existing files in "___internal/analysis/spritedump", so make sure to first remove all files / folders that you want to dump again
@@ -405,8 +408,8 @@ void SpriteCollection::loadSpriteDefinitions(const std::wstring& path, const Mod
 		return;
 
 	std::vector<uint32> palette;
-
 	++mGlobalChangeCounter;
+
 	for (const rmx::FileIO::FileEntry& fileEntry : fileEntries)
 	{
 		const Json::Value spritesJson = JsonHelper::loadFile(fileEntry.mPath + fileEntry.mFilename);
@@ -418,126 +421,126 @@ void SpriteCollection::loadSpriteDefinitions(const std::wstring& path, const Mod
 			std::wstring filename;
 			Vec2i center;
 			Recti rect;
-
 			for (auto it = iterator->begin(); it != iterator->end(); ++it)
 			{
-				Json::String keyString = it.key().asString();
+				const Json::String keyString = it.key().asString();
 				if (keyString == "File")
-				{
 					JsonHelper::parseWString(filename, it);
-				}
 				else if (keyString == "Center")
-				{
 					JsonHelper::parseVec2i(center, it);
-				}
 				else if (keyString == "Rect")
-				{
 					JsonHelper::parseRecti(rect, it);
-				}
 			}
 
-			if (!filename.empty())
+			if (filename.empty())
+				continue;
+
+			const std::wstring fullpath = fileEntry.mPath + filename;
+			std::wstring extension;
+			const size_t dot = filename.find_last_of(L'.');
+			if (dot != std::wstring::npos)
 			{
-				// Check for overloading
+				extension = filename.substr(dot);
+				std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t ch) { return (wchar_t)std::towlower(ch); });
+			}
+			const bool usesComponentSprite = (extension == L".png");
+
+			uint64 sheetKey = 0;
+			if (rect.width != 0)
+				sheetKey = rmx::getMurmur2_64(fullpath);
+
+			std::unique_ptr<SpriteBase> newSprite;
+			bool success = false;
+			if (!usesComponentSprite)
+			{
+				std::unique_ptr<PaletteSprite> sprite(new PaletteSprite());
+				if (sheetKey != 0)
 				{
-					Item* existingItem = mapFind(mSpriteItems, spriteKey);
-					if (nullptr != existingItem)
-					{
-						// This sprite got overloaded e.g. by a mod -- remove the old version
-						SAFE_DELETE(existingItem->mSprite);
-					}
+					PaletteSpriteSheet& sheet = sheetCache.mPaletteSpriteSheets[sheetKey];
+					if (sheet.mBitmap.empty())
+						success = FileHelper::loadPaletteBitmap(sheet.mBitmap, fullpath, &palette);
+					else
+						success = true;
+
+					if (success)
+						sprite->createFromBitmap(sheet.mBitmap, rect, -center);
+				}
+				else
+				{
+					PaletteBitmap bitmap;
+					success = FileHelper::loadPaletteBitmap(bitmap, fullpath, &palette);
+					if (success)
+						sprite->createFromBitmap(std::move(bitmap), -center);
 				}
 
-				Item& item = createItem(spriteKey);
-				item.mSourceInfo.mType = SourceInfo::Type::SPRITE_FILE;
-				item.mSourceInfo.mSourceIdentifier = *identifier;
-				item.mSourceInfo.mMod = mod;
-
-				const std::wstring fullpath = fileEntry.mPath + filename;
-
-				// Palette or RGBA?
-				item.mUsesComponentSprite = WString(filename).endsWith(L".png");
-
-				// If this is part of a sprite sheet, we set the sheet key
-				uint64 sheetKey = 0;
-				if (rect.width != 0)
-					sheetKey = rmx::getMurmur2_64(fullpath);
-
-				bool success = false;
-				if (!item.mUsesComponentSprite)
+				if (success && sprite->getSize().x > 0 && sprite->getSize().y > 0)
+					newSprite = std::move(sprite);
+			}
+			else
+			{
+				std::unique_ptr<ComponentSprite> sprite(new ComponentSprite());
+				if (sheetKey != 0)
 				{
-					// Load palette sprite (= 8-bit palette sprite)
-					PaletteSprite* sprite = new PaletteSprite();
-					item.mSprite = sprite;
+					Bitmap& bitmap = sheetCache.mComponentSpriteSheets[sheetKey];
+					if (bitmap.empty())
+						success = FileHelper::loadBitmap(bitmap, fullpath);
+					else
+						success = true;
 
-					const uint64 paletteKey = spriteKey;
+					if (success)
+						sprite->accessBitmap().copy(bitmap, rect);
+				}
+				else
+				{
+					success = FileHelper::loadBitmap(sprite->accessBitmap(), fullpath);
+				}
+				sprite->mOffset = -center;
 
-					if (sheetKey != 0)
+				if (success && !sprite->accessBitmap().empty())
+					newSprite = std::move(sprite);
+			}
+
+			// Do not unregister an existing/base sprite until its replacement has loaded successfully.
+			// Previously, a missing or invalid mod image left an empty item in the global cache.
+			if (nullptr == newSprite)
+			{
+				RMX_ERROR("Failed to load custom sprite resource for key " << rmx::hexString(spriteKey, 16), );
+				continue;
+			}
+
+			Item* existingItem = mapFind(mSpriteItems, spriteKey);
+			if (nullptr != existingItem)
+				SAFE_DELETE(existingItem->mSprite);
+
+			Item& item = createItem(spriteKey);
+			item.mUsesComponentSprite = usesComponentSprite;
+			item.mSprite = newSprite.release();
+			item.mRedirect = nullptr;
+			item.mGotDumped = false;
+			item.mSourceInfo.mType = SourceInfo::Type::SPRITE_FILE;
+			item.mSourceInfo.mSourceIdentifier = *identifier;
+			item.mSourceInfo.mMod = mod;
+
+			mSpritePalettes.erase(spriteKey);
+			mPaletteRedirections.erase(spriteKey);
+			if (!usesComponentSprite)
+			{
+				if (sheetKey != 0)
+				{
+					PaletteSpriteSheet& sheet = sheetCache.mPaletteSpriteSheets[sheetKey];
+					if (sheet.mFirstSpritePaletteKey == 0)
 					{
-						// Part of a sprite sheet
-						PaletteSpriteSheet& sheet = sheetCache.mPaletteSpriteSheets[sheetKey];
-						if (sheet.mBitmap.empty())
-						{
-							success = FileHelper::loadPaletteBitmap(sheet.mBitmap, fullpath, &palette);
-							if (success)
-							{
-								sheet.mFirstSpritePaletteKey = paletteKey;
-								addSpritePalette(paletteKey, item, palette);
-							}
-						}
-						else
-						{
-							success = true;
-							mPaletteRedirections[paletteKey] = sheet.mFirstSpritePaletteKey;
-						}
-
-						if (success)
-						{
-							sprite->createFromBitmap(sheet.mBitmap, rect, -center);
-						}
+						sheet.mFirstSpritePaletteKey = spriteKey;
+						addSpritePalette(spriteKey, item, palette);
 					}
 					else
 					{
-						// The sprite is the whole bitmap
-						PaletteBitmap bitmap;
-						success = FileHelper::loadPaletteBitmap(bitmap, fullpath, &palette);
-						if (success)
-						{
-							sprite->createFromBitmap(std::move(bitmap), -center);
-							addSpritePalette(paletteKey, item, palette);
-						}
+						mPaletteRedirections[spriteKey] = sheet.mFirstSpritePaletteKey;
 					}
 				}
 				else
 				{
-					// Load component sprite (= 32-bit RGBA sprite)
-					ComponentSprite* sprite = new ComponentSprite();
-					item.mSprite = sprite;
-
-					if (sheetKey != 0)
-					{
-						// Part of a sprite sheet
-						Bitmap& bitmap = sheetCache.mComponentSpriteSheets[sheetKey];
-						if (bitmap.empty())
-						{
-							success = FileHelper::loadBitmap(bitmap, fullpath);
-						}
-						else
-						{
-							success = true;
-						}
-
-						if (success)
-						{
-							sprite->accessBitmap().copy(bitmap, rect);
-						}
-					}
-					else
-					{
-						// The sprite is the whole bitmap
-						success = FileHelper::loadBitmap(static_cast<ComponentSprite*>(item.mSprite)->accessBitmap(), fullpath);
-					}
-					item.mSprite->mOffset = -center;
+					addSpritePalette(spriteKey, item, palette);
 				}
 			}
 		}

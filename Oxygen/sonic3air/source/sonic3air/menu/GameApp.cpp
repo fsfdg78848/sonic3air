@@ -27,7 +27,16 @@
 #include "oxygen/application/input/InputManager.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/engine/EngineMain.h"
+#include "oxygen/file/RSDKv4DataPack.h"
+#include <utility>
+#if defined(PLATFORM_ANDROID)
+	#include "oxygen/platform/android/AndroidJavaInterface.h"
+#endif
 #include "oxygen/helper/FileHelper.h"
+#include "oxygen/drawing/Drawer.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 #include "oxygen/menu/imgui/ImGuiManager.h"
 #include "oxygen/menu/imgui/implementations/ImGuiFileBrowser.h"
 #include "oxygen/platform/PlatformFunctions.h"
@@ -40,6 +49,415 @@ namespace
 {
 	static const constexpr float DISCLAIMER_FADE_IN_TIME  = 0.8f;
 	static const constexpr float DISCLAIMER_FADE_OUT_TIME = 0.2f;
+
+#if defined(PLATFORM_ANDROID)
+	struct RSDKv4ModelUV
+	{
+		float u = 0.0f;
+		float v = 0.0f;
+	};
+
+	struct RSDKv4ModelVertex
+	{
+		float x = 0.0f;
+		float y = 0.0f;
+		float z = 0.0f;
+		float nx = 0.0f;
+		float ny = 0.0f;
+		float nz = 0.0f;
+	};
+
+	struct RSDKv4Model
+	{
+		std::vector<RSDKv4ModelUV> mUVs;
+		std::vector<uint16> mIndices;
+		std::vector<RSDKv4ModelVertex> mStaticVertices;
+		std::vector<RSDKv4ModelVertex> mFrames;
+		uint16 mFrameCount = 0;
+
+		bool load(const std::wstring& path)
+		{
+			mUVs.clear();
+			mIndices.clear();
+			mStaticVertices.clear();
+			mFrames.clear();
+			mFrameCount = 0;
+
+			std::vector<uint8> data;
+			if (!FTX::FileSystem->readFile(path, data) || data.size() < 10 ||
+				data[0] != 'R' || data[1] != '3' || data[2] != 'D' || data[3] != 0)
+				return false;
+
+			size_t offset = 4;
+			auto readU16 = [&]() -> uint16
+			{
+				if (offset + 2 > data.size())
+					return 0;
+				const uint16 value = (uint16)data[offset] | ((uint16)data[offset + 1] << 8);
+				offset += 2;
+				return value;
+			};
+			auto readFloat = [&](float& value) -> bool
+			{
+				if (offset + 4 > data.size())
+					return false;
+				const uint32 bits = (uint32)data[offset] | ((uint32)data[offset + 1] << 8) |
+					((uint32)data[offset + 2] << 16) | ((uint32)data[offset + 3] << 24);
+				std::memcpy(&value, &bits, sizeof(float));
+				offset += 4;
+				return std::isfinite(value) && std::abs(value) < 1000000.0f;
+			};
+			auto readVertex = [&](RSDKv4ModelVertex& vertex) -> bool
+			{
+				return readFloat(vertex.x) && readFloat(vertex.y) && readFloat(vertex.z) &&
+					readFloat(vertex.nx) && readFloat(vertex.ny) && readFloat(vertex.nz);
+			};
+
+			const uint16 vertexCount = readU16();
+			if (vertexCount == 0 || vertexCount > 0x4000)
+				return false;
+			mUVs.resize(vertexCount);
+			for (RSDKv4ModelUV& uv : mUVs)
+			{
+				if (!readFloat(uv.u) || !readFloat(uv.v))
+					return false;
+			}
+
+			const uint16 triangleCount = readU16();
+			if (triangleCount == 0 || triangleCount > 0x8000 ||
+				offset + (size_t)triangleCount * 6 + 2 > data.size())
+				return false;
+			mIndices.resize((size_t)triangleCount * 3);
+			for (size_t i = 0; i < mIndices.size(); i += 3)
+			{
+				const uint16 a = readU16();
+				const uint16 b = readU16();
+				const uint16 c = readU16();
+				if (offset > data.size() || a >= vertexCount || b >= vertexCount || c >= vertexCount)
+					return false;
+				mIndices[i + 0] = c;
+				mIndices[i + 1] = b;
+				mIndices[i + 2] = a;
+			}
+
+			const uint16 storedFrameCount = readU16();
+			if (storedFrameCount > 256)
+				return false;
+			mFrameCount = std::max<uint16>(1, storedFrameCount);
+			if (storedFrameCount <= 1)
+			{
+				if (offset + (size_t)vertexCount * 24 > data.size())
+					return false;
+				mStaticVertices.resize(vertexCount);
+				for (RSDKv4ModelVertex& vertex : mStaticVertices)
+				{
+					if (!readVertex(vertex))
+						return false;
+				}
+			}
+			else
+			{
+				const size_t count = (size_t)mFrameCount * vertexCount;
+				if (count > 0x400000 || offset + count * 24 > data.size())
+					return false;
+				mFrames.resize(count);
+				for (RSDKv4ModelVertex& vertex : mFrames)
+				{
+					if (!readVertex(vertex))
+						return false;
+				}
+			}
+			return true;
+		}
+	};
+
+	class RSDKv4TitleIntro
+	{
+	public:
+		bool initialize()
+		{
+			clear();
+			if (!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
+				!FileHelper::loadTexture(mLogoTexture, L"RSDKv4/Data/Game/Menu/SonicLogo.png", false) ||
+				!mIntroMesh.load(L"RSDKv4/Data/Game/Models/Intro.bin"))
+			{
+				clear();
+				return false;
+			}
+
+			if (!tryPackage(L"RSDKv4/Data/Game/Models/Package_US.png", L"RSDKv4/Data/Game/Models/Box.bin") &&
+				!tryPackage(L"RSDKv4/Data/Game/Models/Package_EU.png", L"RSDKv4/Data/Game/Models/Box.bin") &&
+				!tryPackage(L"RSDKv4/Data/Game/Models/Package_JP.png", L"RSDKv4/Data/Game/Models/JPBox.bin"))
+			{
+				clear();
+				return false;
+			}
+
+			mPhase = Phase::INTRO;
+			mIntroFrame = 0.0f;
+			mPackageScale = 0.0f;
+			mPackageX = 0.0f;
+			mLogoAlpha = 0.0f;
+			mRectY = 160.0f;
+			mIntroOverlayAlpha = 320.0f;
+			mRotationY = 0.0f;
+			mTime = 0.0f;
+			return true;
+		}
+
+		void clear()
+		{
+			mIntroTexture.clearBitmap();
+			mPackageTexture.clearBitmap();
+			mLogoTexture.clearBitmap();
+			mIntroMesh = RSDKv4Model();
+			mPackageMesh = RSDKv4Model();
+			mPhase = Phase::INTRO;
+			mIntroFrame = 0.0f;
+			mPackageScale = 0.0f;
+			mPackageX = 0.0f;
+			mLogoAlpha = 0.0f;
+			mRectY = 160.0f;
+			mIntroOverlayAlpha = 320.0f;
+			mRotationY = 0.0f;
+			mTime = 0.0f;
+		}
+
+		bool update(float dt, bool pressed)
+		{
+			dt = std::min(std::max(dt, 0.0f), 0.05f);
+			mTime += dt;
+			if (mPhase == Phase::INTRO)
+			{
+				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
+				mIntroOverlayAlpha -= 300.0f * dt;
+				if (mIntroFrame > 26.0f)
+					mPhase = Phase::PACKAGE;
+				if (pressed)
+					jumpToTitle();
+			}
+			else if (mPhase == Phase::PACKAGE)
+			{
+				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
+				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
+				mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
+				mRotationY += dt;
+				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
+				{
+					mPhase = Phase::TITLE;
+					mPackageX = 0.0f;
+				}
+				if (pressed)
+					jumpToTitle();
+			}
+			else
+			{
+				mPackageX += (-97.0f - mPackageX) / std::max(1.0f, dt * 60.0f * 16.0f);
+				mRotationY += dt;
+				if (mRotationY > 1.57079632679f)
+					mRotationY -= 1.57079632679f;
+				if (mPackageX <= -96.0f)
+					mLogoAlpha = std::min(256.0f, mLogoAlpha + dt * 480.0f);
+				if (pressed && mLogoAlpha >= 256.0f)
+					return true;
+			}
+			return false;
+		}
+
+		void render(Drawer& drawer)
+		{
+			drawer.setBlendMode(BlendMode::OPAQUE);
+			drawer.drawRect(Recti(0, 0, 400, 224), Color::WHITE);
+			if (mPhase == Phase::INTRO)
+			{
+				drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+				drawSkipButton(drawer);
+				if (mIntroOverlayAlpha > 0.0f)
+					drawer.drawRect(Recti(0, 0, 400, 224), Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
+			}
+			else
+			{
+				const float scaleY = 224.0f / 240.0f;
+				const float blueHeight = std::min(224.0f, std::max(0.0f, (136.0f - mRectY) * scaleY));
+				const float blackBarY = (120.0f - mRectY) * scaleY;
+				if (blueHeight > 0.0f)
+					drawer.drawRect(Rectf(0.0f, 0.0f, 400.0f, blueHeight), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+				if (blackBarY >= 0.0f && blackBarY < 224.0f)
+					drawer.drawRect(Rectf(0.0f, blackBarY, 400.0f, 16.0f * scaleY), Color::BLACK);
+				if (mPhase == Phase::PACKAGE)
+				{
+					drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+					drawSkipButton(drawer);
+				}
+				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY,
+					(mPhase == Phase::PACKAGE) ? 0.0f : mPackageX, 0.0f, 200.0f);
+				if (mPhase == Phase::TITLE && mLogoAlpha > 0.0f)
+				{
+					drawLogo(drawer, mLogoAlpha / 256.0f);
+					drawer.setBlendMode(BlendMode::ALPHA);
+					if ((((int)(mTime * 2.0f)) & 1) == 0)
+						drawer.printText(global::mOxyfontSmallNoOutline, Recti(190, 196, 140, 11), "TOUCH TO START", 4,
+							Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mLogoAlpha / 256.0f)));
+				}
+			}
+		}
+
+	private:
+		enum class Phase { INTRO, PACKAGE, TITLE };
+
+		bool tryPackage(const std::wstring& texturePath, const std::wstring& meshPath)
+		{
+			mPackageTexture.clearBitmap();
+			if (!FileHelper::loadTexture(mPackageTexture, texturePath, false))
+				return false;
+			if (!mPackageMesh.load(meshPath))
+			{
+				mPackageTexture.clearBitmap();
+				return false;
+			}
+			return true;
+		}
+
+		void jumpToTitle()
+		{
+			mPhase = Phase::TITLE;
+			mPackageScale = 1.0f;
+			mPackageX = -96.0f;
+			mLogoAlpha = 256.0f;
+			mRectY = -48.0f;
+			mIntroFrame = (float)std::max<int>(0, (int)mIntroMesh.mFrameCount - 1);
+		}
+
+		float packageFrame() const
+		{
+			return (mPackageMesh.mFrameCount > 16) ? 16.0f : 0.0f;
+		}
+
+		void drawSkipButton(Drawer& drawer)
+		{
+			// RSDKv4: RenderImage(SCREEN_CENTERX_F - 32, 104, 160, 0.25, 0.25,
+			// 32, 32, 64, 64, 704, 544, ...).
+			const float scaleX = 400.0f / 424.0f;
+			const float scaleY = 224.0f / 240.0f;
+			const float x = (212.0f - 32.0f - 8.0f + 212.0f) * scaleX;
+			const float y = (120.0f - (104.0f + 8.0f)) * scaleY;
+			drawer.setBlendMode(BlendMode::ALPHA);
+			drawer.drawRect(Rectf(x, y, 16.0f * scaleX, 16.0f * scaleY), mIntroTexture,
+				Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
+		}
+
+		void drawLogo(Drawer& drawer, float alpha)
+		{
+			// RSDKv4 RenderImage(64,32,160,0.3,0.3,256,128,512,256,0,0,...).
+			const float scaleX = 400.0f / 424.0f;
+			const float scaleY = 224.0f / 240.0f;
+			const float x = (64.0f - 256.0f * 0.3f + 212.0f) * scaleX;
+			const float y = (120.0f - (32.0f + 128.0f * 0.3f)) * scaleY;
+			drawer.setBlendMode(BlendMode::ALPHA);
+			drawer.drawRect(Rectf(x, y, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
+				mLogoTexture, Recti(0, 0, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
+		}
+
+		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, float frame, float scale,
+			float rotationY, float translateX, float translateY, float translateZ)
+		{
+			if (model.mUVs.empty() || model.mIndices.empty() || !texture.isValid())
+				return;
+
+			const size_t vertexCount = model.mUVs.size();
+			const int frameA = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
+			const int frameB = std::min(frameA + 1, (int)model.mFrameCount - 1);
+			const float blend = std::min(std::max(frame - (float)frameA, 0.0f), 1.0f);
+			const float cs = std::cos(rotationY);
+			const float sn = std::sin(rotationY);
+			struct Projected { float x, y, z, u, v; };
+			std::vector<Projected> projected(vertexCount);
+
+			for (size_t i = 0; i < vertexCount; ++i)
+			{
+				RSDKv4ModelVertex a = {};
+				RSDKv4ModelVertex b = {};
+				if (model.mFrameCount > 1)
+				{
+					a = model.mFrames[(size_t)frameA * vertexCount + i];
+					b = model.mFrames[(size_t)frameB * vertexCount + i];
+				}
+				else
+				{
+					a = model.mStaticVertices[i];
+					b = a;
+				}
+
+				const float vx = (a.x + (b.x - a.x) * blend) * scale;
+				const float vy = (a.y + (b.y - a.y) * blend) * scale;
+				const float vz = (a.z + (b.z - a.z) * blend) * scale;
+				const float rx = vx * cs - vz * sn + translateX;
+				const float rz = vx * sn + vz * cs + translateZ;
+				const float ry = vy + translateY;
+				projected[i] = {
+					200.0f + (136.0f * rx / std::max(1.0f, rz)) * (400.0f / 424.0f),
+					112.0f - (160.0f * ry / std::max(1.0f, rz)) * (224.0f / 240.0f),
+					rz, model.mUVs[i].u, model.mUVs[i].v
+				};
+			}
+
+			struct Triangle { float depth; DrawerMeshVertex v[3]; };
+			std::vector<Triangle> triangles;
+			triangles.reserve(model.mIndices.size() / 3);
+			for (size_t i = 0; i + 2 < model.mIndices.size(); i += 3)
+			{
+				const Projected& a = projected[model.mIndices[i]];
+				const Projected& b = projected[model.mIndices[i + 1]];
+				const Projected& c = projected[model.mIndices[i + 2]];
+				if (a.z <= 1.0f || b.z <= 1.0f || c.z <= 1.0f)
+					continue;
+				Triangle tri = {};
+				tri.depth = (a.z + b.z + c.z) / 3.0f;
+				tri.v[0] = { Vec2f(a.x, a.y), Vec2f(a.u, a.v) };
+				tri.v[1] = { Vec2f(b.x, b.y), Vec2f(b.u, b.v) };
+				tri.v[2] = { Vec2f(c.x, c.y), Vec2f(c.u, c.v) };
+				triangles.push_back(tri);
+			}
+
+			std::sort(triangles.begin(), triangles.end(), [](const Triangle& a, const Triangle& b) { return a.depth > b.depth; });
+			std::vector<DrawerMeshVertex> vertices;
+			vertices.reserve(triangles.size() * 3);
+			for (const Triangle& tri : triangles)
+			{
+				vertices.push_back(tri.v[0]);
+				vertices.push_back(tri.v[1]);
+				vertices.push_back(tri.v[2]);
+			}
+			if (!vertices.empty())
+			{
+				drawer.setBlendMode(BlendMode::ALPHA);
+				drawer.drawMesh(vertices, texture);
+			}
+		}
+
+		DrawerTexture mIntroTexture;
+		DrawerTexture mPackageTexture;
+		DrawerTexture mLogoTexture;
+		RSDKv4Model mIntroMesh;
+		RSDKv4Model mPackageMesh;
+		Phase mPhase = Phase::INTRO;
+		float mIntroFrame = 0.0f;
+		float mPackageScale = 0.0f;
+		float mPackageX = 0.0f;
+		float mLogoAlpha = 0.0f;
+		float mRectY = 160.0f;
+		float mIntroOverlayAlpha = 320.0f;
+		float mRotationY = 0.0f;
+		float mTime = 0.0f;
+	};
+
+	RSDKv4TitleIntro& getRSDKv4TitleIntro()
+	{
+		static RSDKv4TitleIntro intro;
+		return intro;
+	}
+#endif
+
 }
 
 
@@ -67,6 +485,16 @@ void GameApp::initialize()
 	// Init shared resources
 	global::loadSharedResources();
 
+#if defined(PLATFORM_ANDROID)
+	// Restore the external RSDKv4 data pack, if the user imported one earlier.
+	std::vector<uint8> rsdkDataPack;
+	if (AndroidJavaInterface::instance().loadRSDKDataPack(rsdkDataPack))
+	{
+		std::string error;
+		mountRSDKv4DataPack(std::move(rsdkDataPack), error);
+	}
+#endif
+
 	mGameView = &Application::instance().getGameView();
 	Simulation& simulation = Application::instance().getSimulation();
 	simulation.setRunning(false);
@@ -85,6 +513,11 @@ void GameApp::initialize()
 
 void GameApp::deinitialize()
 {
+#if defined(PLATFORM_ANDROID)
+	getRSDKv4TitleIntro().clear();
+	mRSDKv4IntroActive = false;
+	unmountRSDKv4DataPack();
+#endif
 	// Remove children that get explicitly deleted
 	if (nullptr != mMenuBackground)
 		mGameView->removeChild(*mMenuBackground);
@@ -111,6 +544,25 @@ void GameApp::keyboard(const rmx::KeyboardEvent& ev)
 void GameApp::update(float timeElapsed)
 {
 	GuiBase::update(timeElapsed);
+
+#if defined(PLATFORM_ANDROID)
+	if (mRSDKv4IntroActive)
+	{
+		const float dt = std::min(timeElapsed, 0.05f);
+		if (mRSDKv4IntroInputLock > 0.0f)
+			mRSDKv4IntroInputLock = std::max(0.0f, mRSDKv4IntroInputLock - dt);
+
+		const bool inputDown = InputManager::instance().anythingPressed();
+		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
+		mRSDKv4PrevInputDown = inputDown;
+		if (getRSDKv4TitleIntro().update(dt, pressed))
+		{
+			mRSDKv4IntroActive = false;
+			getRSDKv4TitleIntro().clear();
+			Game::instance().startIntoTitleScreen();
+		}
+	}
+#endif
 
 	// Update disclaimer fade-in / fade-out
 	{
@@ -192,6 +644,14 @@ void GameApp::render()
 	}
 
 	GuiBase::render();
+
+#if defined(PLATFORM_ANDROID)
+	if (mRSDKv4IntroActive)
+	{
+		getRSDKv4TitleIntro().render(drawer);
+		drawer.performRendering();
+	}
+#endif
 }
 
 void GameApp::onStartGame()
@@ -383,8 +843,19 @@ void GameApp::gotoPhase(int phaseNumber)
 
 		case 1:
 		{
-			// Start with the intro & title screen
+			// Prefer the imported RSDKv4 3D opening when its retail assets are present.
 			mCurrentState = State::TITLE_SCREEN;
+#if defined(PLATFORM_ANDROID)
+			mRSDKv4IntroActive = false;
+			if (isRSDKv4DataPackMounted() && getRSDKv4TitleIntro().initialize())
+			{
+				mRSDKv4IntroActive = true;
+				mRSDKv4IntroInputLock = 0.35f;
+				mRSDKv4PrevInputDown = InputManager::instance().anythingPressed();
+				InputManager::instance().setTouchInputMode(InputManager::TouchInputMode::FULLSCREEN_START);
+				break;
+			}
+#endif
 			Game::instance().startIntoTitleScreen();
 			break;
 		}

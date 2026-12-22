@@ -1,17 +1,22 @@
 name: S3AIR Android build and source checks
+
 on:
   push:
     branches: ["**"]
-  pull_request:
   workflow_dispatch:
+  workflow_call:
+
 permissions:
   contents: read
+
 concurrency:
-  group: s3air-android-${{ github.ref }}
+  group: s3air-android-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
+
 env:
   PROJECT_DIR: Oxygen/sonic3air/build/_android
   NDK_VERSION: 29.0.14206865
+
 jobs:
   source-layout-check:
     name: Check source layout and vendored SDL2
@@ -19,12 +24,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Validate SDL2 and Android build configuration
+      - name: Validate SDL2, game data and Android build configuration
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import os, re, sys
+
           root = Path.cwd()
           required_files = [
               "framework/external/sdl/SDL2/include/SDL.h",
@@ -38,10 +44,19 @@ jobs:
               "Oxygen/sonic3air/build/_android/gradle/wrapper/gradle-wrapper.properties",
               "Oxygen/sonic3air/build/_android/gradle/gradle-daemon-jvm.properties",
               "Oxygen/sonic3air/config.json",
+              "Oxygen/sonic3air/oxygenproject.json",
+              "Oxygen/sonic3air/data/metadata.json",
+              "Oxygen/sonic3air/_master_image_template/config.json",
+              "Oxygen/sonic3air/build/_cmake/CMakeLists.txt",
+              "Oxygen/sonic3air/source/sonic3air/helper/PackageBuilder.cpp",
+              "tools/prepare_android_assets.sh",
+              "tools/verify_android_apk_assets.py",
           ]
           required_dirs = [
               "Oxygen/sonic3air/data",
               "Oxygen/sonic3air/scripts",
+              "Oxygen/sonic3air/saves",
+              "Oxygen/oxygenengine/data",
               "Oxygen/oxygenengine/data/shader",
               "framework/external/sdl/SDL2/src",
           ]
@@ -50,6 +65,7 @@ jobs:
           if missing:
               print("Missing required paths:", *missing, sep="\n  - ")
               sys.exit(1)
+
           android_dir = root / "Oxygen/sonic3air/build/_android"
           cmake_path = android_dir / "app/jni/CMakeLists.txt"
           cmake_text = cmake_path.read_text(encoding="utf-8")
@@ -57,6 +73,7 @@ jobs:
           root_gradle = (android_dir / "build.gradle").read_text(encoding="utf-8")
           wrapper = (android_dir / "gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
           daemon_jvm = (android_dir / "gradle/gradle-daemon-jvm.properties").read_text(encoding="utf-8")
+
           workspace_match = re.search(r"set\(WORKSPACE_DIR\s+([^)]+)\)", cmake_text)
           if not workspace_match:
               sys.exit("Android CMakeLists.txt does not define WORKSPACE_DIR")
@@ -69,6 +86,7 @@ jobs:
               sys.exit("Android CMake no longer includes SDL/include")
           if not re.search(r"path\s+['\"]jni/CMakeLists\.txt['\"]", app_gradle):
               sys.exit("Gradle externalNativeBuild path is not app/jni/CMakeLists.txt")
+
           expected_ndk = os.environ["NDK_VERSION"]
           ndk_match = re.search(r'ndkVersion\s+["]([^"]+)["]', app_gradle)
           if not ndk_match or ndk_match.group(1) != expected_ndk:
@@ -77,6 +95,7 @@ jobs:
               sys.exit("Android Gradle Plugin version differs from repository configuration")
           if not re.search(r"compileSdkVersion\s+36", app_gradle):
               sys.exit("Expected compile SDK 36 was not found")
+
           uncommented_gradle = re.sub(r"(?m)^\s*//.*$", "", app_gradle)
           abi_match = re.search(r"abiFilters\s+([^\n]+)", uncommented_gradle)
           if not abi_match:
@@ -88,26 +107,29 @@ jobs:
               sys.exit("Unexpected Gradle wrapper version")
           if "toolchainVersion=21" not in daemon_jvm:
               sys.exit("Expected Gradle daemon JVM toolchain version 21 was not found")
-          print("SDL2 headers and sources: present inside framework/external/sdl/SDL2")
-          print("Android CMake: uses vendored SDL2 through add_subdirectory")
-          print("WORKSPACE_DIR: resolves to repository root")
-          print("Gradle: 9.7.1; Android Gradle Plugin: 9.2.1; NDK: " + expected_ndk)
+
+          print("Vendored SDL2: present")
+          print("Native Linux asset packer sources: present")
+          print("Official Android master config and source data: present")
+          print("Asset preparation and APK verification scripts: present")
+          print("Gradle 9.7.1; Android Gradle Plugin 9.2.1; NDK: " + expected_ndk)
           print("Project ABI list preserved: " + ", ".join(project_abis))
-          print("Data, scripts, config.json, and shader paths: present")
-          print("Static configuration/path checks passed; no C++ or APK build is claimed.")
           PY
+
   android-build:
-    name: Build Debug APK if the project NDK is available
+    name: Package game data and build Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     needs: source-layout-check
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+
       - name: Locate Android SDK and check the required NDK
         id: android_sdk
         shell: bash
@@ -118,7 +140,7 @@ jobs:
           if [[ -z "${sdkmanager}" ]]; then
             echo "ndk_ready=false" >> "${GITHUB_OUTPUT}"
             echo "No Android SDK command-line tools were found; APK build skipped."
-            echo "No SDK manager/NDK available. Static configuration/path checks only; no APK build." >> "${GITHUB_STEP_SUMMARY}"
+            echo "No SDK manager/NDK available. Static checks only; no APK built." >> "${GITHUB_STEP_SUMMARY}"
             exit 0
           fi
 
@@ -140,9 +162,10 @@ jobs:
           else
             echo "ndk_ready=false" >> "${GITHUB_OUTPUT}"
             echo "Required NDK ${NDK_VERSION} is unavailable. APK build skipped."
-            echo "Required NDK ${NDK_VERSION} unavailable. Static configuration/path checks only; no APK build." >> "${GITHUB_STEP_SUMMARY}"
+            echo "Required NDK ${NDK_VERSION} unavailable. Static checks only; no APK built." >> "${GITHUB_STEP_SUMMARY}"
           fi
           exit 0
+
       - name: Set Android SDK and NDK environment
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         shell: bash
@@ -151,6 +174,80 @@ jobs:
           echo "ANDROID_SDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_HOME=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_ROOT=${{ steps.android_sdk.outputs.sdk_root }}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Install host dependencies for the official game-data packer
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake pkg-config xvfb \
+            libgl1-mesa-dev libglu1-mesa-dev \
+            libasound2-dev libpulse-dev \
+            libxcomposite-dev libxxf86vm-dev \
+            libcurl4-openssl-dev
+
+      - name: Check out private S3K ROM input
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: fsfdg78848/idk
+          ref: main
+          token: ${{ secrets.S3AIR_ROM_REPO_TOKEN }}
+          path: ${{ github.workspace }}/.private-rom
+          sparse-checkout: Sonic_Knuckles_wSonic3.bin
+          sparse-checkout-cone-mode: false
+
+      - name: Validate private ROM input
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rom="${{ github.workspace }}/.private-rom/Sonic_Knuckles_wSonic3.bin"
+          test -s "$rom" || { echo "Private ROM input is missing or empty."; exit 1; }
+          if head -c 128 "$rom" | LC_ALL=C grep -aEiq '<!doctype html|<html|access denied|sign in'; then
+            echo "Private ROM checkout did not return a binary file."
+            exit 1
+          fi
+          echo "S3AIR_ROM_PATH=$rom" >> "$GITHUB_ENV"
+          echo "Private ROM input is present (contents are not printed)."
+
+      - name: Generate game packages and stage Android assets
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/prepare_android_assets.sh
+
+      - name: Remove private ROM checkout
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.private-rom"
+
+      - name: Confirm staged Android runtime assets
+        if: steps.android_sdk.outputs.ndk_ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="${PROJECT_DIR}/app/src/main/assets"
+          for path in \
+            config.json \
+            data/enginedata.bin \
+            data/gamedata.bin \
+            data/audiodata.bin \
+            data/scripts.bin \
+            data/metadata.json; do
+            test -s "${ASSETS}/${path}" || {
+              echo "Missing staged runtime asset: ${ASSETS}/${path}"
+              exit 1
+            }
+          done
+          find "${ASSETS}" -type f -printf '%P  %s bytes\n' | sort
+
       - name: Cache Gradle user home
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         uses: actions/cache@v4
@@ -161,23 +258,29 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('Oxygen/sonic3air/build/_android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
+
       - name: Build Debug APK
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleDebug
-      - name: Confirm APK output
+
+      - name: Verify APK runtime assets
         if: steps.android_sdk.outputs.ndk_ready == 'true'
         shell: bash
         run: |
+          set -euo pipefail
           apk="${PROJECT_DIR}/app/build/outputs/apk/debug/app-debug.apk"
           if [[ ! -s "${apk}" ]]; then
             echo "Expected APK not found: ${apk}"
+            find "${PROJECT_DIR}/app/build/outputs" -maxdepth 5 -type f -print || true
             exit 1
           fi
-          echo "APK created: ${apk}" >> "${GITHUB_STEP_SUMMARY}"
+          python3 tools/verify_android_apk_assets.py "${apk}"
+
       - name: Upload Debug APK
         if: success() && steps.android_sdk.outputs.ndk_ready == 'true'
         uses: actions/upload-artifact@v4
@@ -186,9 +289,10 @@ jobs:
           path: Oxygen/sonic3air/build/_android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
       - name: Report static-only result
         if: steps.android_sdk.outputs.ndk_ready != 'true'
         shell: bash
         run: |
-          echo "No usable project NDK (${NDK_VERSION}) was available." >> "${GITHUB_STEP_SUMMARY}"
-          echo "No APK was built or uploaded; only static configuration/path checks ran." >> "${GITHUB_STEP_SUMMARY}"
+          echo "No usable project NDK (${NDK_VERSION}) was available."
+          echo "No APK was built or uploaded; static configuration/path checks only." >> "${GITHUB_STEP_SUMMARY}"

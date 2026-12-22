@@ -30,6 +30,9 @@ namespace
 	constexpr uint64 UPSCALER_HASH_PIXEL = rmx::constMurmur2_64("pixel");
 	constexpr uint64 UPSCALER_HASH_XBRZ  = rmx::constMurmur2_64("xbrz");
 	constexpr uint64 UPSCALER_HASH_HQX   = rmx::constMurmur2_64("hqx");
+	constexpr uint64 UPSCALER_HASH_NTSC  = rmx::constMurmur2_64("ntsc");
+	constexpr uint64 UPSCALER_HASH_CRT   = rmx::constMurmur2_64("crt");
+	constexpr uint64 UPSCALER_HASH_SUPERRES = rmx::constMurmur2_64("superres");
 }
 
 
@@ -89,6 +92,9 @@ void OpenGLDrawerResources::startup()
 			case UPSCALER_HASH_PIXEL: type = OpenGLUpscaler::Type::PIXEL;	break;
 			case UPSCALER_HASH_XBRZ:  type = OpenGLUpscaler::Type::XBRZ;	break;
 			case UPSCALER_HASH_HQX:	  type = OpenGLUpscaler::Type::HQX;		break;
+			case UPSCALER_HASH_NTSC:  type = OpenGLUpscaler::Type::NTSC; break;
+			case UPSCALER_HASH_CRT:   type = OpenGLUpscaler::Type::CRT; break;
+			case UPSCALER_HASH_SUPERRES: type = OpenGLUpscaler::Type::SUPER_RESOLUTION; break;
 			default:
 				continue;
 		}

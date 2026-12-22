@@ -23,6 +23,8 @@
 		void callVoidMethod(const char* methodName);
 		void callVoidMethod(const char* methodName, const char* a, const std::vector<uint8>& b);
 		bool callBoolMethod(const char* methodName);
+		std::vector<uint8> callByteArrayMethod(const char* methodName);
+		bool callBoolMethod(const char* methodName, const std::vector<uint8>& data);
 		bool callBoolMethod(const char* methodName, uint64 a);
 		int callIntMethod(const char* methodName, uint64 a);
 		uint64 callLongMethod(const char* methodName, uint64 a);

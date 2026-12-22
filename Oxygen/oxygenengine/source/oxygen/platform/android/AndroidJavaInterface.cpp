@@ -118,7 +118,8 @@
 		mFileSelection.mPath = wpath.toStdWString();
 
 		mFileSelection.mFileContent.resize(bytes);
-		memcpy(&mFileSelection.mFileContent[0], content, bytes);
+		if (bytes > 0)
+			memcpy(mFileSelection.mFileContent.data(), content, bytes);
 
 		mFileSelection.mDialogResult = BinaryDialogResult::SUCCESS;
 	}
@@ -126,6 +127,24 @@
 	void AndroidJavaInterface::onFileImportFailed()
 	{
 		mFileSelection.mDialogResult = BinaryDialogResult::FAILED;
+	}
+
+	void AndroidJavaInterface::resetFileSelection()
+	{
+		mFileSelection.mDialogResult = BinaryDialogResult::INACTIVE;
+		mFileSelection.mPath.clear();
+		mFileSelection.mFileContent.clear();
+	}
+
+	bool AndroidJavaInterface::saveRSDKDataPack(const std::vector<uint8>& contents)
+	{
+		return AndroidJNIHelper().callBoolMethod("saveRSDKDataPack", contents);
+	}
+
+	bool AndroidJavaInterface::loadRSDKDataPack(std::vector<uint8>& outContents)
+	{
+		outContents = AndroidJNIHelper().callByteArrayMethod("loadRSDKDataPack");
+		return !outContents.empty();
 	}
 
 
