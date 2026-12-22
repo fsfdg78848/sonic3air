@@ -250,13 +250,15 @@ namespace
 			drawer.drawRect(Recti(0, 0, 400, 224), Color::WHITE);
 			if (mPhase == Phase::INTRO)
 			{
-				drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 200.0f);
+				drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+				drawSkipButton(drawer);
 			}
 			else
 			{
 				drawer.drawRect(Recti(0, 178, 400, 46), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
 				drawer.drawRect(Recti(0, 178, 400, 2), Color::BLACK);
 				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY, -97.0f, 0.0f, 200.0f);
+				drawSkipButton(drawer);
 				drawLogo(drawer);
 				drawer.setBlendMode(BlendMode::ALPHA);
 				if ((((int)(mTime * 2.0f)) & 1) == 0)
@@ -290,6 +292,13 @@ namespace
 		float packageFrame() const
 		{
 			return (mPackageMesh.mFrameCount > 16) ? 16.0f : 0.0f;
+		}
+
+		void drawSkipButton(Drawer& drawer)
+		{
+			// Same 64x64 skip-button atlas region used by RSDKv4 TitleScreen_Main.
+			drawer.setBlendMode(BlendMode::ALPHA);
+			drawer.drawRect(Rectf(153.0f, 146.0f, 24.0f, 24.0f), mIntroTexture, Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
 		}
 
 		void drawLogo(Drawer& drawer)
@@ -502,7 +511,9 @@ void GameApp::update(float timeElapsed)
 		if (mRSDKv4IntroInputLock > 0.0f)
 			mRSDKv4IntroInputLock = std::max(0.0f, mRSDKv4IntroInputLock - dt);
 
-		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && InputManager::instance().anythingPressed();
+		const bool inputDown = InputManager::instance().anythingPressed();
+		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
+		mRSDKv4PrevInputDown = inputDown;
 		if (getRSDKv4TitleIntro().update(dt, pressed))
 		{
 			mRSDKv4IntroActive = false;
@@ -799,6 +810,8 @@ void GameApp::gotoPhase(int phaseNumber)
 			{
 				mRSDKv4IntroActive = true;
 				mRSDKv4IntroInputLock = 0.35f;
+				mRSDKv4PrevInputDown = InputManager::instance().anythingPressed();
+				InputManager::instance().setTouchInputMode(InputManager::TouchInputMode::FULLSCREEN_START);
 				break;
 			}
 #endif
