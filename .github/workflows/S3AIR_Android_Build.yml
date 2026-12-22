@@ -1,3 +1,4 @@
+
 name: S3AIR Android APK Build
 
 on:
@@ -10,3 +11,4 @@ jobs:
   build:
     name: Build through the shared Android workflow
     uses: ./.github/workflows/android-build.yml
+    secrets: inherit
