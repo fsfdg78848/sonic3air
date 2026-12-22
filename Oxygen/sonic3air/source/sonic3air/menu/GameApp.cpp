@@ -464,6 +464,8 @@ void GameApp::initialize()
 void GameApp::deinitialize()
 {
 #if defined(PLATFORM_ANDROID)
+	getRSDKv4TitleIntro().clear();
+	mRSDKv4IntroActive = false;
 	unmountRSDKv4DataPack();
 #endif
 	// Remove children that get explicitly deleted
@@ -492,6 +494,23 @@ void GameApp::keyboard(const rmx::KeyboardEvent& ev)
 void GameApp::update(float timeElapsed)
 {
 	GuiBase::update(timeElapsed);
+
+#if defined(PLATFORM_ANDROID)
+	if (mRSDKv4IntroActive)
+	{
+		const float dt = std::min(timeElapsed, 0.05f);
+		if (mRSDKv4IntroInputLock > 0.0f)
+			mRSDKv4IntroInputLock = std::max(0.0f, mRSDKv4IntroInputLock - dt);
+
+		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && InputManager::instance().anythingPressed();
+		if (getRSDKv4TitleIntro().update(dt, pressed))
+		{
+			mRSDKv4IntroActive = false;
+			getRSDKv4TitleIntro().clear();
+			Game::instance().startIntoTitleScreen();
+		}
+	}
+#endif
 
 	// Update disclaimer fade-in / fade-out
 	{
@@ -573,6 +592,14 @@ void GameApp::render()
 	}
 
 	GuiBase::render();
+
+#if defined(PLATFORM_ANDROID)
+	if (mRSDKv4IntroActive)
+	{
+		getRSDKv4TitleIntro().render(drawer);
+		drawer.performRendering();
+	}
+#endif
 }
 
 void GameApp::onStartGame()
@@ -764,8 +791,17 @@ void GameApp::gotoPhase(int phaseNumber)
 
 		case 1:
 		{
-			// Start with the intro & title screen
+			// Prefer the imported RSDKv4 3D opening when its retail assets are present.
 			mCurrentState = State::TITLE_SCREEN;
+#if defined(PLATFORM_ANDROID)
+			mRSDKv4IntroActive = false;
+			if (isRSDKv4DataPackMounted() && getRSDKv4TitleIntro().initialize())
+			{
+				mRSDKv4IntroActive = true;
+				mRSDKv4IntroInputLock = 0.35f;
+				break;
+			}
+#endif
 			Game::instance().startIntoTitleScreen();
 			break;
 		}
