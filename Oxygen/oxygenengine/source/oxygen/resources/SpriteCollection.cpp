@@ -441,7 +441,7 @@ void SpriteCollection::loadSpriteDefinitions(const std::wstring& path, const Mod
 			if (dot != std::wstring::npos)
 			{
 				extension = filename.substr(dot);
-				std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t ch) { return (wchar_t)towlower(ch); });
+				std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t ch) { return (wchar_t)std::towlower(ch); });
 			}
 			const bool usesComponentSprite = (extension == L".png");
 
