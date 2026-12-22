@@ -277,12 +277,13 @@ namespace
 			}
 			else
 			{
-				const float blueHeight = std::min(224.0f, std::max(0.0f, (96.0f - mRectY) * 1.4f));
-				const float blackBarY = (80.0f - mRectY) * 1.4f;
+				const float scaleY = 224.0f / 240.0f;
+				const float blueHeight = std::min(224.0f, std::max(0.0f, (136.0f - mRectY) * scaleY));
+				const float blackBarY = (120.0f - mRectY) * scaleY;
 				if (blueHeight > 0.0f)
 					drawer.drawRect(Rectf(0.0f, 0.0f, 400.0f, blueHeight), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
 				if (blackBarY >= 0.0f && blackBarY < 224.0f)
-					drawer.drawRect(Rectf(0.0f, blackBarY, 400.0f, 22.4f), Color::BLACK);
+					drawer.drawRect(Rectf(0.0f, blackBarY, 400.0f, 16.0f * scaleY), Color::BLACK);
 				if (mPhase == Phase::PACKAGE)
 				{
 					drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -334,20 +335,27 @@ namespace
 
 		void drawSkipButton(Drawer& drawer)
 		{
-			// Same 64x64 skip-button atlas region used by RSDKv4 TitleScreen_Main.
+			// RSDKv4: RenderImage(SCREEN_CENTERX_F - 32, 104, 160, 0.25, 0.25,
+			// 32, 32, 64, 64, 704, 544, ...).
+			const float scaleX = 400.0f / 424.0f;
+			const float scaleY = 224.0f / 240.0f;
+			const float x = (212.0f - 32.0f - 8.0f + 212.0f) * scaleX;
+			const float y = (120.0f - (104.0f + 8.0f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
-			drawer.drawRect(Rectf(153.0f, 146.0f, 24.0f, 24.0f), mIntroTexture, Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
+			drawer.drawRect(Rectf(x, y, 16.0f * scaleX, 16.0f * scaleY), mIntroTexture,
+				Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
 		}
 
 		void drawLogo(Drawer& drawer, float alpha)
 		{
-			// RSDKv4 TitleScreen_Main: source crop (256,128,512,256), scale 0.3,
-			// placed at (64,32) in the original 272x160 viewport.
-			const float scaleX = 400.0f / 272.0f;
-			const float scaleY = 224.0f / 160.0f;
+			// RSDKv4 RenderImage(64,32,160,0.3,0.3,256,128,512,256,0,0,...).
+			const float scaleX = 400.0f / 424.0f;
+			const float scaleY = 224.0f / 240.0f;
+			const float x = (64.0f - 256.0f * 0.3f + 212.0f) * scaleX;
+			const float y = (120.0f - (32.0f + 128.0f * 0.3f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
-			drawer.drawRect(Rectf(64.0f * scaleX, 32.0f * scaleY, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
-				mLogoTexture, Recti(256, 128, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
+			drawer.drawRect(Rectf(x, y, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
+				mLogoTexture, Recti(0, 0, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
 		}
 
 		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, float frame, float scale,
@@ -387,8 +395,8 @@ namespace
 				const float rz = vx * sn + vz * cs + translateZ;
 				const float ry = vy + translateY;
 				projected[i] = {
-					200.0f + (136.0f * rx / std::max(1.0f, rz)) * (400.0f / 272.0f),
-					112.0f - (160.0f * ry / std::max(1.0f, rz)) * (224.0f / 160.0f),
+					200.0f + (136.0f * rx / std::max(1.0f, rz)) * (400.0f / 424.0f),
+					112.0f - (160.0f * ry / std::max(1.0f, rz)) * (224.0f / 240.0f),
 					rz, model.mUVs[i].u, model.mUVs[i].v
 				};
 			}
