@@ -198,6 +198,8 @@ namespace
 			mPackageScale = 0.0f;
 			mPackageX = 0.0f;
 			mLogoAlpha = 0.0f;
+			mRectY = 160.0f;
+			mIntroOverlayAlpha = 320.0f;
 			mRotationY = 0.0f;
 			mTime = 0.0f;
 			return true;
@@ -213,6 +215,10 @@ namespace
 			mPhase = Phase::INTRO;
 			mIntroFrame = 0.0f;
 			mPackageScale = 0.0f;
+			mPackageX = 0.0f;
+			mLogoAlpha = 0.0f;
+			mRectY = 160.0f;
+			mIntroOverlayAlpha = 320.0f;
 			mRotationY = 0.0f;
 			mTime = 0.0f;
 		}
@@ -224,6 +230,7 @@ namespace
 			if (mPhase == Phase::INTRO)
 			{
 				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
+				mIntroOverlayAlpha -= 300.0f * dt;
 				if (mIntroFrame > 26.0f)
 					mPhase = Phase::PACKAGE;
 				if (pressed)
@@ -233,6 +240,7 @@ namespace
 			{
 				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
 				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
+				mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
 				mRotationY += dt;
 				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
 				{
@@ -250,7 +258,7 @@ namespace
 					mRotationY -= 1.57079632679f;
 				if (mPackageX <= -96.0f)
 					mLogoAlpha = std::min(256.0f, mLogoAlpha + dt * 480.0f);
-				if (pressed)
+				if (pressed && mLogoAlpha >= 256.0f)
 					return true;
 			}
 			return false;
@@ -264,11 +272,17 @@ namespace
 			{
 				drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 				drawSkipButton(drawer);
+				if (mIntroOverlayAlpha > 0.0f)
+					drawer.drawRect(Recti(0, 0, 400, 224), Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
 			}
 			else
 			{
-				drawer.drawRect(Recti(0, 89, 400, 135), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
-				drawer.drawRect(Recti(0, 89, 400, 2), Color::BLACK);
+				const float blueHeight = std::min(224.0f, std::max(0.0f, (96.0f - mRectY) * 1.4f));
+				const float blackBarY = (80.0f - mRectY) * 1.4f;
+				if (blueHeight > 0.0f)
+					drawer.drawRect(Rectf(0.0f, 0.0f, 400.0f, blueHeight), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+				if (blackBarY >= 0.0f && blackBarY < 224.0f)
+					drawer.drawRect(Rectf(0.0f, blackBarY, 400.0f, 22.4f), Color::BLACK);
 				if (mPhase == Phase::PACKAGE)
 				{
 					drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -307,8 +321,9 @@ namespace
 		{
 			mPhase = Phase::TITLE;
 			mPackageScale = 1.0f;
-			mPackageX = -97.0f;
+			mPackageX = -96.0f;
 			mLogoAlpha = 256.0f;
+			mRectY = -48.0f;
 			mIntroFrame = (float)std::max<int>(0, (int)mIntroMesh.mFrameCount - 1);
 		}
 
@@ -422,6 +437,8 @@ namespace
 		float mPackageScale = 0.0f;
 		float mPackageX = 0.0f;
 		float mLogoAlpha = 0.0f;
+		float mRectY = 160.0f;
+		float mIntroOverlayAlpha = 320.0f;
 		float mRotationY = 0.0f;
 		float mTime = 0.0f;
 	};
