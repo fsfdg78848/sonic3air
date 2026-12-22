@@ -239,7 +239,7 @@ namespace
 			else if (mPhase == Phase::PACKAGE)
 			{
 				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
-				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
+				mPackageScale = std::min(1.0f, mPackageScale + dt * 1.2f);
 				mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
 				mRotationY += dt;
 				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
@@ -296,7 +296,7 @@ namespace
 					drawLogo(drawer, mLogoAlpha / 256.0f);
 					drawer.setBlendMode(BlendMode::ALPHA);
 					if ((((int)(mTime * 2.0f)) & 1) == 0)
-						drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 207, 400, 11), "TOUCH TO START", 4,
+						drawer.printText(global::mOxyfontSmallNoOutline, Recti(190, 196, 140, 11), "TOUCH TO START", 4,
 							Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mLogoAlpha / 256.0f)));
 				}
 			}
