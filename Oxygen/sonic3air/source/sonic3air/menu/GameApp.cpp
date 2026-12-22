@@ -239,7 +239,7 @@ namespace
 			else if (mPhase == Phase::PACKAGE)
 			{
 				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
-				mPackageScale = std::min(1.0f, mPackageScale + dt * 1.2f);
+				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
 				mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
 				mRotationY += dt;
 				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
