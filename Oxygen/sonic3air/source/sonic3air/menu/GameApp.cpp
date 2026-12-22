@@ -196,6 +196,8 @@ namespace
 			mPhase = Phase::INTRO;
 			mIntroFrame = 0.0f;
 			mPackageScale = 0.0f;
+			mPackageX = 0.0f;
+			mLogoAlpha = 0.0f;
 			mRotationY = 0.0f;
 			mTime = 0.0f;
 			return true;
@@ -233,15 +235,21 @@ namespace
 				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
 				mRotationY += dt;
 				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
+				{
 					mPhase = Phase::TITLE;
+					mPackageX = 0.0f;
+				}
 				if (pressed)
 					jumpToTitle();
 			}
 			else
 			{
+				mPackageX += (-97.0f - mPackageX) / std::max(1.0f, dt * 60.0f * 16.0f);
 				mRotationY += dt;
 				if (mRotationY > 1.57079632679f)
 					mRotationY -= 1.57079632679f;
+				if (mPackageX <= -96.0f)
+					mLogoAlpha = std::min(256.0f, mLogoAlpha + dt * 480.0f);
 				if (pressed)
 					return true;
 			}
@@ -259,14 +267,23 @@ namespace
 			}
 			else
 			{
-				drawer.drawRect(Recti(0, 178, 400, 46), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
-				drawer.drawRect(Recti(0, 178, 400, 2), Color(0.0f, 0.0f, 0.0f, 1.0f));
-				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY, -97.0f, 0.0f, 200.0f);
-				drawSkipButton(drawer);
-				drawLogo(drawer);
-				drawer.setBlendMode(BlendMode::ALPHA);
-				if ((((int)(mTime * 2.0f)) & 1) == 0)
-					drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 207, 400, 11), "PRESS START / A", 4, Color::BLACK);
+				drawer.drawRect(Recti(0, 89, 400, 135), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+				drawer.drawRect(Recti(0, 89, 400, 2), Color::BLACK);
+				if (mPhase == Phase::PACKAGE)
+				{
+					drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+					drawSkipButton(drawer);
+				}
+				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY,
+					(mPhase == Phase::PACKAGE) ? 0.0f : mPackageX, 0.0f, 200.0f);
+				if (mPhase == Phase::TITLE && mLogoAlpha > 0.0f)
+				{
+					drawLogo(drawer, mLogoAlpha / 256.0f);
+					drawer.setBlendMode(BlendMode::ALPHA);
+					if ((((int)(mTime * 2.0f)) & 1) == 0)
+						drawer.printText(global::mOxyfontSmallNoOutline, Recti(0, 207, 400, 11), "TOUCH TO START", 4,
+							Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mLogoAlpha / 256.0f)));
+				}
 			}
 		}
 
@@ -290,6 +307,8 @@ namespace
 		{
 			mPhase = Phase::TITLE;
 			mPackageScale = 1.0f;
+			mPackageX = -97.0f;
+			mLogoAlpha = 256.0f;
 			mIntroFrame = (float)std::max<int>(0, (int)mIntroMesh.mFrameCount - 1);
 		}
 
@@ -305,24 +324,15 @@ namespace
 			drawer.drawRect(Rectf(153.0f, 146.0f, 24.0f, 24.0f), mIntroTexture, Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
 		}
 
-		void drawLogo(Drawer& drawer)
+		void drawLogo(Drawer& drawer, float alpha)
 		{
-			const int textureWidth = mLogoTexture.getWidth();
-			const int textureHeight = mLogoTexture.getHeight();
-			if (textureWidth <= 0 || textureHeight <= 0)
-				return;
-			const float width = std::min(226.0f, (float)textureWidth * 0.3f * 400.0f / 272.0f);
-			const float height = width * (float)textureHeight / (float)textureWidth;
-			const float x = 94.0f;
-			const float y = 45.0f;
-			DrawerMeshVertex quad[4] =
-			{
-				{ Vec2f(x, y), Vec2f(0.0f, 0.0f) },
-				{ Vec2f(x, y + height), Vec2f(0.0f, 1.0f) },
-				{ Vec2f(x + width, y + height), Vec2f(1.0f, 1.0f) },
-				{ Vec2f(x + width, y), Vec2f(1.0f, 0.0f) }
-			};
-			drawer.drawQuad(quad, mLogoTexture);
+			// RSDKv4 TitleScreen_Main: source crop (256,128,512,256), scale 0.3,
+			// placed at (64,32) in the original 272x160 viewport.
+			const float scaleX = 400.0f / 272.0f;
+			const float scaleY = 224.0f / 160.0f;
+			drawer.setBlendMode(BlendMode::ALPHA);
+			drawer.drawRect(Rectf(64.0f * scaleX, 32.0f * scaleY, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
+				mLogoTexture, Recti(256, 128, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
 		}
 
 		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, float frame, float scale,
@@ -410,6 +420,8 @@ namespace
 		Phase mPhase = Phase::INTRO;
 		float mIntroFrame = 0.0f;
 		float mPackageScale = 0.0f;
+		float mPackageX = 0.0f;
+		float mLogoAlpha = 0.0f;
 		float mRotationY = 0.0f;
 		float mTime = 0.0f;
 	};
