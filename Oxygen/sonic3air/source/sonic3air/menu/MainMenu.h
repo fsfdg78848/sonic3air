@@ -9,7 +9,6 @@
 #pragma once
 
 #include "sonic3air/menu/GameMenuBase.h"
-#include "oxygen/drawing/DrawerTexture.h"
 
 #include <string>
 
@@ -72,8 +71,5 @@ private:
 
 #if defined(PLATFORM_ANDROID)
 	std::string mRSDKImportMessage;
-	DrawerTexture mRSDKv4TitleTexture;
-	bool mRSDKv4TitleTextureAttempted = false;
-	bool mRSDKv4TitleTextureLoaded = false;
 #endif
 };
