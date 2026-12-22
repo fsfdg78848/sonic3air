@@ -412,8 +412,6 @@ void MainMenu::updateRSDKDataImport()
 				if (mountRSDKv4DataPack(std::move(selection.mFileContent), error))
 				{
 					// A newly imported pack must invalidate the previous title-sheet cache.
-					mRSDKv4TitleTextureAttempted = false;
-					mRSDKv4TitleTextureLoaded = false;
 					std::vector<uint8> smokeTest;
 					const bool assetReadOK = FTX::FileSystem->readFile(L"RSDKv4/Data/Game/StringList.txt", smokeTest) && !smokeTest.empty();
 					mRSDKImportMessage = assetReadOK ? "RSDKv4 ASSET READ OK" : "RSDKv4 INDEX MOUNTED";
