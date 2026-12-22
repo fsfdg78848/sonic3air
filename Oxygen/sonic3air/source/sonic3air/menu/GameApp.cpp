@@ -124,7 +124,8 @@ namespace
 			}
 
 			const uint16 triangleCount = readU16();
-			if (triangleCount == 0 || triangleCount > 0x8000)
+			if (triangleCount == 0 || triangleCount > 0x8000 ||
+				offset + (size_t)triangleCount * 6 + 2 > data.size())
 				return false;
 			mIndices.resize((size_t)triangleCount * 3);
 			for (size_t i = 0; i < mIndices.size(); i += 3)
@@ -139,11 +140,14 @@ namespace
 				mIndices[i + 2] = a;
 			}
 
-			mFrameCount = readU16();
-			if (mFrameCount == 0 || mFrameCount > 256)
+			const uint16 storedFrameCount = readU16();
+			if (storedFrameCount > 256)
 				return false;
-			if (mFrameCount == 1)
+			mFrameCount = std::max<uint16>(1, storedFrameCount);
+			if (storedFrameCount <= 1)
 			{
+				if (offset + (size_t)vertexCount * 24 > data.size())
+					return false;
 				mStaticVertices.resize(vertexCount);
 				for (RSDKv4ModelVertex& vertex : mStaticVertices)
 				{
@@ -154,7 +158,7 @@ namespace
 			else
 			{
 				const size_t count = (size_t)mFrameCount * vertexCount;
-				if (count > 0x400000)
+				if (count > 0x400000 || offset + count * 24 > data.size())
 					return false;
 				mFrames.resize(count);
 				for (RSDKv4ModelVertex& vertex : mFrames)
@@ -213,7 +217,7 @@ namespace
 
 		bool update(float dt, bool pressed)
 		{
-			dt = std::clamp(dt, 0.0f, 0.05f);
+			dt = std::min(std::max(dt, 0.0f), 0.05f);
 			mTime += dt;
 			if (mPhase == Phase::INTRO)
 			{
@@ -256,7 +260,7 @@ namespace
 			else
 			{
 				drawer.drawRect(Recti(0, 178, 400, 46), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
-				drawer.drawRect(Recti(0, 178, 400, 2), Color::BLACK);
+				drawer.drawRect(Recti(0, 178, 400, 2), Color(0.0f, 0.0f, 0.0f, 1.0f));
 				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY, -97.0f, 0.0f, 200.0f);
 				drawSkipButton(drawer);
 				drawLogo(drawer);
@@ -328,9 +332,9 @@ namespace
 				return;
 
 			const size_t vertexCount = model.mUVs.size();
-			const int frameA = std::clamp((int)frame, 0, (int)model.mFrameCount - 1);
+			const int frameA = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
 			const int frameB = std::min(frameA + 1, (int)model.mFrameCount - 1);
-			const float blend = std::clamp(frame - (float)frameA, 0.0f, 1.0f);
+			const float blend = std::min(std::max(frame - (float)frameA, 0.0f), 1.0f);
 			const float cs = std::cos(rotationY);
 			const float sn = std::sin(rotationY);
 			struct Projected { float x, y, z, u, v; };
