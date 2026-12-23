@@ -36,7 +36,7 @@ namespace s3air
 		if (!filename.isValid())
 			return false;
 
-		const std::string relativePath = filename.getString();
+		const std::string relativePath(filename.getString());
 		if (relativePath.empty() || relativePath.front() == '/' ||
 			relativePath.find('\\') != std::string::npos ||
 			relativePath.find(':') != std::string::npos ||
