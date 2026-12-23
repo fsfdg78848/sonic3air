@@ -157,6 +157,9 @@ void Game::registerScriptBindings(lemon::Module& module)
 		builder.addNativeFunction("Game.getSetting", lemon::wrap(*this, &Game::useSetting), defaultFlags)
 			.setParameters("settingId");
 
+		builder.addNativeFunction("Game.setSetting", lemon::wrap(*this, &Game::setSetting), defaultFlags)
+			.setParameters("settingId", "value");
+
 		builder.addNativeFunction("Game.isSecretUnlocked", lemon::wrap(*this, &Game::isSecretUnlocked), defaultFlags)
 			.setParameters("secretId");
 
