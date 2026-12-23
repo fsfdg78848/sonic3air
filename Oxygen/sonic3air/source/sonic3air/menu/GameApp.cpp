@@ -754,7 +754,7 @@ namespace
 			const int frameA = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
 			const int frameB = std::min(frameA + 1, (int)model.mFrameCount - 1);
 			const float blend = std::min(std::max(frame - (float)frameA, 0.0f), 1.0f);
-			struct Projected { float x, y, z, u, v, nx, ny, nz; };
+			struct Projected { float x, y, z, u, v, nx, ny, nz, cx, cy, cz; };
 			std::vector<Projected> projected(vertexCount);
 
 			for (size_t i = 0; i < vertexCount; ++i)
@@ -803,7 +803,7 @@ namespace
 				projected[i] = {
 					(float)viewportPos.x + (212.0f + 136.0f * rx / std::max(1.0f, rz)) * viewportScaleX,
 					(float)viewportPos.y + (120.0f - 160.0f * ry / std::max(1.0f, rz)) * viewportScaleY,
-					rz, model.mUVs[i].u, model.mUVs[i].v, nx, ny, nz
+					rz, model.mUVs[i].u, model.mUVs[i].v, nx, ny, nz, rx, ry, rz
 				};
 			}
 
@@ -834,7 +834,7 @@ namespace
 					if (useNormalLighting)
 					{
 						// RSDKv4 positions its point light at the camera origin.
-						float lx = -rx, ly = -ry, lz = -rz;
+						float lx = -vertex.cx, ly = -vertex.cy, lz = -vertex.cz;
 						const float lightLength = std::sqrt(lx * lx + ly * ly + lz * lz);
 						if (lightLength > 0.0001f)
 						{
