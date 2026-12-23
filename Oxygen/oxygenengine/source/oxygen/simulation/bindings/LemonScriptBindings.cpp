@@ -19,6 +19,7 @@
 #include "oxygen/simulation/SimulationState.h"
 #include "oxygen/simulation/analyse/ROMDataAnalyser.h"
 #include "oxygen/application/Application.h"
+#include "oxygen/application/Configuration.h"
 #include "oxygen/application/input/ControlsIn.h"
 #include "oxygen/application/input/InputManager.h"
 #include "oxygen/application/overlays/DebugSidePanel.h"
@@ -835,6 +836,79 @@ namespace
 	}
 
 
+	Mod* getMutableModForCurrentFunction()
+	{
+		const Mod* currentMod = detail::getModForCurrentFunction();
+		if (nullptr == currentMod)
+			return nullptr;
+
+		return ModManager::instance().findModByIDHash(rmx::getMurmur2_64(currentMod->mUniqueID));
+	}
+
+	const Mod::Setting* findModSetting(const Mod* mod, std::string_view identifier)
+	{
+		if (nullptr == mod || identifier.empty())
+			return nullptr;
+
+		for (const Mod::SettingCategory& category : mod->mSettingCategories)
+			for (const Mod::Setting& setting : category.mSettings)
+				if (setting.mIdentifier == identifier)
+					return &setting;
+		return nullptr;
+	}
+
+	Mod::Setting* findModSetting(Mod* mod, std::string_view identifier)
+	{
+		if (nullptr == mod || identifier.empty())
+			return nullptr;
+
+		for (Mod::SettingCategory& category : mod->mSettingCategories)
+			for (Mod::Setting& setting : category.mSettings)
+				if (setting.mIdentifier == identifier)
+					return &setting;
+		return nullptr;
+	}
+
+	bool Mods_hasSetting(lemon::StringRef identifier)
+	{
+		return identifier.isValid() && nullptr != findModSetting(detail::getModForCurrentFunction(), identifier.getString());
+	}
+
+	uint32 Mods_getSetting(lemon::StringRef identifier)
+	{
+		if (!identifier.isValid())
+			return 0;
+
+		const Mod::Setting* setting = findModSetting(detail::getModForCurrentFunction(), identifier.getString());
+		return (nullptr != setting) ? setting->mCurrentValue : 0;
+	}
+
+	bool Mods_setSetting(lemon::StringRef identifier, uint32 value)
+	{
+		if (!identifier.isValid())
+			return false;
+
+		Mod* mod = getMutableModForCurrentFunction();
+		Mod::Setting* setting = findModSetting(mod, identifier.getString());
+		if (nullptr == setting)
+			return false;
+
+		// Only values declared by this mod's own mod.json are accepted.
+		bool validValue = (value == setting->mDefaultValue);
+		for (const Mod::Setting::Option& option : setting->mOptions)
+			validValue = validValue || (option.mValue == value);
+		if (!validValue)
+			return false;
+
+		if (setting->mCurrentValue == value)
+			return true;
+
+		setting->mCurrentValue = value;
+		ModManager::instance().copyModSettingsToConfig();
+		Configuration::instance().saveSettings();
+		return true;
+	}
+
 	void debugKeyGetter(lemon::ControlFlow& controlFlow, int index)
 	{
 		if (EngineMain::getDelegate().useDeveloperFeatures())
@@ -1262,6 +1336,15 @@ void LemonScriptBindings::registerBindings(lemon::Module& module)
 
 		builder.addNativeFunction("Mods.getModPriority", lemon::wrap(&Mods_getModPriority), defaultFlags)
 			.setParameters("modName");
+
+		builder.addNativeFunction("Mods.hasSetting", lemon::wrap(&Mods_hasSetting), defaultFlags)
+			.setParameters("identifier");
+
+		builder.addNativeFunction("Mods.getSetting", lemon::wrap(&Mods_getSetting), defaultFlags)
+			.setParameters("identifier");
+
+		builder.addNativeFunction("Mods.setSetting", lemon::wrap(&Mods_setSetting), defaultFlags)
+			.setParameters("identifier", "value");
 	}
 
 	// Debug features
