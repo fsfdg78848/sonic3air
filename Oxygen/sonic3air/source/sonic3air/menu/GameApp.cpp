@@ -934,6 +934,9 @@ namespace
 				return false;
 			}
 
+			mMultiplayerMesh = RSDKv4Model();
+			mButtonCount = mMultiplayerMesh.load(L"RSDKv4/Data/Game/Models/2PVS.bin") ? 4 : 3;
+
 			if (!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_US.png", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
 				!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_EU.png", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
 				!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_JP.png", L"RSDKv4/Data/Game/Models/JPCartridge.bin"))
@@ -974,7 +977,9 @@ namespace
 			mBackgroundCircle1 = RSDKv4Model();
 			mBackgroundCircle2 = RSDKv4Model();
 			mBackgroundLines = RSDKv4Model();
+			mMultiplayerMesh = RSDKv4Model();
 			mStartCartridgeMesh = RSDKv4Model();
+			mButtonCount = 3;
 			mTimeAttackMesh = RSDKv4Model();
 			mOptionsMesh = RSDKv4Model();
 			mTime = 0.0f;
@@ -1077,7 +1082,7 @@ namespace
 			{
 				if (mTouchMoved)
 				{
-					const int selected = clampInt((int)std::lround(-mButtonMovePos / BUTTON_INCLINE), 0, 2);
+					const int selected = clampInt((int)std::lround(-mButtonMovePos / BUTTON_INCLINE), 0, mButtonCount - 1);
 					setTargetButton(selected);
 				}
 				else
@@ -1131,9 +1136,9 @@ namespace
 			drawSolidModel(drawer, mBackgroundLines, mLineFrame, lines, vp, sx, sy,
 				Color(224.0f / 255.0f, 0.0f, 0.0f, fade));
 
-			const char* labels[3] = { "START GAME", "TIME ATTACK", "HELP & OPTIONS" };
+			const char* labels[4] = { "START GAME", "TIME ATTACK", "2 PLAYER VS", "HELP & OPTIONS" };
 			const int selectedButton = getSelectedButton();
-			for (int i = 0; i < 3; ++i)
+			for (int i = 0; i < mButtonCount; ++i)
 			{
 				const float angle = mButtonMovePos + (float)i * BUTTON_INCLINE;
 				const float x = 1024.0f * std::sin(angle);
@@ -1157,6 +1162,11 @@ namespace
 				{
 					const Matrix4 matrix = buildTransform(1.0f, 0.0f, std::sin(rotation) * 0.5f, 0.0f, x, y, z - 8.0f);
 					drawTexturedModel(drawer, mTimeAttackMesh, mIntroTexture, mTimeAttackFrame, matrix, vp, sx, sy, true);
+				}
+				else if (mButtonCount == 4 && i == 2)
+				{
+					const Matrix4 matrix = buildTransform(1.0f, 0.0f, std::sin(rotation) * 0.5f, 0.0f, x, y, z - 8.0f);
+					drawTexturedModel(drawer, mMultiplayerMesh, mIntroTexture, 0.0f, matrix, vp, sx, sy, true);
 				}
 				else
 				{
@@ -1195,18 +1205,18 @@ namespace
 
 		int getSelectedButton() const
 		{
-			return clampInt((int)std::lround(-mTargetButtonMovePos / BUTTON_INCLINE), 0, 2);
+			return clampInt((int)std::lround(-mTargetButtonMovePos / BUTTON_INCLINE), 0, mButtonCount - 1);
 		}
 
 		void clampButtonMove()
 		{
-			const float maximumOffset = -2.0f * BUTTON_INCLINE;
+			const float maximumOffset = -(float)(mButtonCount - 1) * BUTTON_INCLINE;
 			mButtonMovePos = std::min(0.0f, std::max(maximumOffset, mButtonMovePos));
 		}
 
 		void setTargetButton(int button)
 		{
-			button = clampInt(button, 0, 2);
+			button = clampInt(button, 0, mButtonCount - 1);
 			mTargetButtonMovePos = -(float)button * BUTTON_INCLINE;
 		}
 
@@ -1220,7 +1230,7 @@ namespace
 			const float logicalX = ((screenX - (float)viewport.x) / (float)viewport.width) * 424.0f - 212.0f;
 			const float logicalY = 120.0f - ((screenY - (float)viewport.y) / (float)viewport.height) * 240.0f;
 
-			for (int i = 0; i < 3; ++i)
+			for (int i = 0; i < mButtonCount; ++i)
 			{
 				const float angle = mButtonMovePos + (float)i * BUTTON_INCLINE;
 				const float x = 1024.0f * std::sin(angle);
@@ -1455,9 +1465,11 @@ namespace
 		RSDKv4Model mBackgroundCircle1;
 		RSDKv4Model mBackgroundCircle2;
 		RSDKv4Model mBackgroundLines;
+		RSDKv4Model mMultiplayerMesh;
 		RSDKv4Model mStartCartridgeMesh;
 		RSDKv4Model mTimeAttackMesh;
 		RSDKv4Model mOptionsMesh;
+		int mButtonCount = 3;
 		float mTime = 0.0f;
 		float mFadeTimer = 0.0f;
 		float mCircle1Rotation = 0.0f;
@@ -1471,9 +1483,9 @@ namespace
 		Vec2f mTouchLast;
 		bool mTouchActive = false;
 		bool mTouchMoved = false;
-		float mButtonScales[3] = {};
+		float mButtonScales[4] = {};
 		float mZ1 = -32.0f, mZ2 = -64.0f, mZLines = -128.0f;
-		float mButtonAngles[3] = {};
+		float mButtonAngles[4] = {};
 	};
 	RSDKv4MainMenu& getRSDKv4MainMenu()
 	{
@@ -1604,6 +1616,7 @@ void GameApp::update(float timeElapsed)
 				if (getRSDKv4MainMenu().initialize())
 				{
 					mRSDKv4MainMenuActive = true;
+					InputManager::instance().setTouchInputMode(InputManager::TouchInputMode::HIDDEN_CONTROLS);
 					const std::string audioKeyName = "RSDKv4.MainMenu";
 					AudioCollection& audioCollection = AudioOut::instance().getAudioCollection();
 					if (audioCollection.registerExternalMusic(audioKeyName, L"RSDKv4/Data/Music/MainMenu.ogg",
