@@ -160,6 +160,25 @@ void Game::registerScriptBindings(lemon::Module& module)
 		builder.addNativeFunction("Game.setSetting", lemon::wrap(*this, &Game::setSetting), defaultFlags)
 			.setParameters("settingId", "value");
 
+		builder.addConstant<uint8>("AI.EASY", 0);
+		builder.addConstant<uint8>("AI.STORE", 1);
+		builder.addConstant<uint8>("AI.BETTER", 2);
+
+		builder.addNativeFunction("AI.enablePlayer", lemon::wrap(*this, &Game::AI_enablePlayer), defaultFlags)
+			.setParameters("playerIndex", "difficulty");
+
+		builder.addNativeFunction("AI.disablePlayer", lemon::wrap(*this, &Game::AI_disablePlayer), defaultFlags)
+			.setParameters("playerIndex");
+
+		builder.addNativeFunction("AI.setDifficulty", lemon::wrap(*this, &Game::AI_setDifficulty), defaultFlags)
+			.setParameters("playerIndex", "difficulty");
+
+		builder.addNativeFunction("AI.isEnabled", lemon::wrap(*this, &Game::AI_isEnabled), defaultFlags)
+			.setParameters("playerIndex");
+
+		builder.addNativeFunction("AI.getDifficulty", lemon::wrap(*this, &Game::AI_getDifficulty), defaultFlags)
+			.setParameters("playerIndex");
+
 		builder.addNativeFunction("Game.isSecretUnlocked", lemon::wrap(*this, &Game::isSecretUnlocked), defaultFlags)
 			.setParameters("secretId");
 
@@ -549,8 +568,184 @@ void Game::onPostUpdateFrame()
 	}
 }
 
+
+bool Game::AI_enablePlayer(uint8 playerIndex, uint8 difficulty)
+{
+	if (playerIndex != 1 || difficulty > 2)
+		return false;
+
+	mPlayer2AI.mEnabled = true;
+	mPlayer2AI.mDifficulty = difficulty;
+	mPlayer2AI.mStuckFrames = 0;
+	mPlayer2AI.mJumpCooldown = 0;
+	mPlayer2AI.mJumpFrames = 0;
+	mPlayer2AI.mHasLastPosition = false;
+	return true;
+}
+
+bool Game::AI_disablePlayer(uint8 playerIndex)
+{
+	if (playerIndex != 1)
+		return false;
+
+	mPlayer2AI.mEnabled = false;
+	mPlayer2AI.mStuckFrames = 0;
+	mPlayer2AI.mJumpCooldown = 0;
+	mPlayer2AI.mJumpFrames = 0;
+	mPlayer2AI.mHasLastPosition = false;
+	return true;
+}
+
+bool Game::AI_setDifficulty(uint8 playerIndex, uint8 difficulty)
+{
+	if (playerIndex != 1 || difficulty > 2)
+		return false;
+
+	mPlayer2AI.mDifficulty = difficulty;
+	mPlayer2AI.mStuckFrames = 0;
+	mPlayer2AI.mJumpCooldown = 0;
+	mPlayer2AI.mJumpFrames = 0;
+	return true;
+}
+
+bool Game::AI_isEnabled(uint8 playerIndex) const
+{
+	return playerIndex == 1 && mPlayer2AI.mEnabled;
+}
+
+uint8 Game::AI_getDifficulty(uint8 playerIndex) const
+{
+	return (playerIndex == 1) ? mPlayer2AI.mDifficulty : 0;
+}
+
+void Game::updatePlayerAI()
+{
+	if (!mPlayer2AI.mEnabled || mMode != Mode::NORMAL_GAME || nullptr == mEmulatorInterface)
+		return;
+
+	EmulatorInterface& emulator = *mEmulatorInterface;
+	static const constexpr uint32 PLAYER1_ADDRESS = 0xffffb000;
+	static const constexpr uint32 PLAYER2_ADDRESS = 0xffffb04a;
+	static const constexpr uint8 FLAG_IN_AIR = 0x02;
+	static const constexpr uint8 FLAG_PUSHING = 0x20;
+	static const constexpr uint8 CONTROL_DISABLE_UPDATE = 0x01;
+
+	if (!emulator.isValidMemoryRegion(PLAYER1_ADDRESS, 0x4a) ||
+		!emulator.isValidMemoryRegion(PLAYER2_ADDRESS, 0x4a))
+		return;
+
+	if (emulator.readMemory32(PLAYER1_ADDRESS) == 0 || emulator.readMemory32(PLAYER2_ADDRESS) == 0)
+		return;
+
+	const uint8 player2Character = emulator.readMemory8(PLAYER2_ADDRESS + 0x38);
+	if (player2Character > 2)
+		return;
+
+	const uint8 player2BaseState = emulator.readMemory8(PLAYER2_ADDRESS + 0x05);
+	const uint8 player2ControlFlags = emulator.readMemory8(PLAYER2_ADDRESS + 0x2e);
+	if (player2BaseState == 0x06 || player2BaseState == 0x0c || (player2ControlFlags & CONTROL_DISABLE_UPDATE) != 0)
+	{
+		ControlsIn::instance().injectInput(1, 0);
+		return;
+	}
+
+	const int32 player1X = (int32)emulator.readMemory16(PLAYER1_ADDRESS + 0x10);
+	const int32 player1Y = (int32)emulator.readMemory16(PLAYER1_ADDRESS + 0x14);
+	const int32 player2X = (int32)emulator.readMemory16(PLAYER2_ADDRESS + 0x10);
+	const int32 player2Y = (int32)emulator.readMemory16(PLAYER2_ADDRESS + 0x14);
+	const int16 player1VelocityX = (int16)emulator.readMemory16(PLAYER1_ADDRESS + 0x18);
+	const uint8 player1Flags = emulator.readMemory8(PLAYER1_ADDRESS + 0x2a);
+	const uint8 player2Flags = emulator.readMemory8(PLAYER2_ADDRESS + 0x2a);
+
+	int followDistance = 40;
+	int predictionFrames = 3;
+	int jumpHeightThreshold = 18;
+	uint16 stuckLimit = 22;
+	uint16 jumpCooldown = 42;
+
+	switch (mPlayer2AI.mDifficulty)
+	{
+		case 0:
+			followDistance = 56;
+			predictionFrames = 0;
+			jumpHeightThreshold = 26;
+			stuckLimit = 32;
+			jumpCooldown = 60;
+			break;
+
+		case 2:
+			followDistance = 28;
+			predictionFrames = 7;
+			jumpHeightThreshold = 12;
+			stuckLimit = 16;
+			jumpCooldown = 30;
+			break;
+
+		default:
+			break;
+	}
+
+	const int32 predictedPlayer1X = player1X + ((int32)player1VelocityX * predictionFrames) / 256;
+	const int16 deltaX = (int16)(predictedPlayer1X - player2X);
+	const int16 deltaY = (int16)(player2Y - player1Y);
+
+	uint16 buttons = 0;
+	if (deltaX > followDistance)
+		buttons |= (uint16)ControlsIn::Button::RIGHT;
+	else if (deltaX < -followDistance)
+		buttons |= (uint16)ControlsIn::Button::LEFT;
+
+	if (mPlayer2AI.mJumpCooldown > 0)
+		--mPlayer2AI.mJumpCooldown;
+
+	const bool player2InAir = (player2Flags & FLAG_IN_AIR) != 0;
+	const bool player1InAir = (player1Flags & FLAG_IN_AIR) != 0;
+	const bool player2Pushing = (player2Flags & FLAG_PUSHING) != 0;
+	const bool targetIsAbove = deltaY > jumpHeightThreshold;
+	const bool targetIsAhead = std::abs((int)deltaX) < 144;
+
+	if (mPlayer2AI.mHasLastPosition && !player2InAir && player2Pushing &&
+		std::abs((int)deltaX) > followDistance && std::abs(player2X - mPlayer2AI.mLastX) <= 1)
+	{
+		if (mPlayer2AI.mStuckFrames < 600)
+			++mPlayer2AI.mStuckFrames;
+	}
+	else
+	{
+		mPlayer2AI.mStuckFrames = 0;
+	}
+	mPlayer2AI.mLastX = player2X;
+	mPlayer2AI.mHasLastPosition = true;
+
+	const bool shouldJump = !player2InAir && targetIsAhead &&
+		(targetIsAbove || (player1InAir && std::abs((int)deltaX) > 28) || mPlayer2AI.mStuckFrames >= stuckLimit);
+
+	if (shouldJump && mPlayer2AI.mJumpCooldown == 0)
+	{
+		mPlayer2AI.mJumpFrames = 2;
+		mPlayer2AI.mJumpCooldown = jumpCooldown;
+		mPlayer2AI.mStuckFrames = 0;
+	}
+
+	if (mPlayer2AI.mJumpFrames > 0)
+	{
+		buttons |= (uint16)ControlsIn::Button::A;
+		--mPlayer2AI.mJumpFrames;
+	}
+
+	if (mPlayer2AI.mDifficulty == 2 && player2InAir && targetIsAbove &&
+		std::abs((int)deltaX) < 112 && mPlayer2AI.mJumpCooldown == 0)
+	{
+		buttons |= (uint16)ControlsIn::Button::A;
+		mPlayer2AI.mJumpCooldown = 12;
+	}
+
+	ControlsIn::instance().injectInput(1, buttons);
+}
+
 void Game::onUpdateControls()
 {
+	updatePlayerAI();
 	if (mSkippableCutsceneFrames > 0 || mButtonYPressedDuringSkippableCutscene)	// Last check makes sure we'll ignore the press until it gets released
 	{
 		// Block input to the game
