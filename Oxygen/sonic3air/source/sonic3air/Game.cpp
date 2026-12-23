@@ -646,6 +646,7 @@ void Game::updatePlayerAI()
 	if (player2BaseState == 0x06 || player2BaseState == 0x0c || (player2ControlFlags & CONTROL_DISABLE_UPDATE) != 0)
 	{
 		ControlsIn::instance().injectInput(1, 0);
+		mPlayer2AI.mJumpFrames = 0;
 		return;
 	}
 
@@ -654,77 +655,121 @@ void Game::updatePlayerAI()
 	const int32 player2X = (int32)emulator.readMemory16(PLAYER2_ADDRESS + 0x10);
 	const int32 player2Y = (int32)emulator.readMemory16(PLAYER2_ADDRESS + 0x14);
 	const int16 player1VelocityX = (int16)emulator.readMemory16(PLAYER1_ADDRESS + 0x18);
+	const int16 player2VelocityX = (int16)emulator.readMemory16(PLAYER2_ADDRESS + 0x18);
 	const uint8 player1Flags = emulator.readMemory8(PLAYER1_ADDRESS + 0x2a);
 	const uint8 player2Flags = emulator.readMemory8(PLAYER2_ADDRESS + 0x2a);
+	const uint8 player2State = emulator.readMemory8(PLAYER2_ADDRESS + 0x20);
+	const uint8 player2DoubleJumpState = emulator.readMemory8(PLAYER2_ADDRESS + 0x2f);
+	const uint8 player2FlightCountdown = emulator.readMemory8(PLAYER2_ADDRESS + 0x25);
 
-	int followDistance = 40;
+	int followDistance = 44;
 	int predictionFrames = 3;
 	int jumpHeightThreshold = 18;
-	uint16 stuckLimit = 22;
-	uint16 jumpCooldown = 42;
+	int deadZone = 12;
+	uint16 stuckLimit = 24;
+	uint16 jumpCooldown = 44;
+	uint16 abilityCooldown = 60;
 
 	switch (mPlayer2AI.mDifficulty)
 	{
-		case 0:
-			followDistance = 56;
-			predictionFrames = 0;
+		case 0: // Easy: slower reactions and a wider safety distance
+			followDistance = 60;
+			predictionFrames = 1;
 			jumpHeightThreshold = 26;
-			stuckLimit = 32;
-			jumpCooldown = 60;
+			deadZone = 17;
+			stuckLimit = 38;
+			jumpCooldown = 68;
+			abilityCooldown = 96;
 			break;
 
-		case 2:
-			followDistance = 28;
+		case 2: // Better: anticipates momentum and makes more frequent use of character abilities
+			followDistance = 34;
 			predictionFrames = 7;
-			jumpHeightThreshold = 12;
+			jumpHeightThreshold = 11;
+			deadZone = 8;
 			stuckLimit = 16;
-			jumpCooldown = 30;
+			jumpCooldown = 32;
+			abilityCooldown = 38;
 			break;
 
-		default:
+		default: // Store: balanced, less aggressive following
 			break;
 	}
 
-	const int32 predictedPlayer1X = player1X + ((int32)player1VelocityX * predictionFrames) / 256;
-	const int16 deltaX = (int16)(predictedPlayer1X - player2X);
+	// Aim to stay behind the leading player while moving, instead of repeatedly running into them.
+	int32 targetX = player1X;
+	if (player1VelocityX > 0x80)
+		targetX -= followDistance;
+	else if (player1VelocityX < -0x80)
+		targetX += followDistance;
+	targetX += ((int32)player1VelocityX * predictionFrames) / 256;
+
+	const int16 deltaX = (int16)(targetX - player2X);
 	const int16 deltaY = (int16)(player2Y - player1Y);
-
-	uint16 buttons = 0;
-	if (deltaX > followDistance)
-		buttons |= (uint16)ControlsIn::Button::RIGHT;
-	else if (deltaX < -followDistance)
-		buttons |= (uint16)ControlsIn::Button::LEFT;
-
-	if (mPlayer2AI.mJumpCooldown > 0)
-		--mPlayer2AI.mJumpCooldown;
-
 	const bool player2InAir = (player2Flags & FLAG_IN_AIR) != 0;
 	const bool player1InAir = (player1Flags & FLAG_IN_AIR) != 0;
 	const bool player2Pushing = (player2Flags & FLAG_PUSHING) != 0;
 	const bool targetIsAbove = deltaY > jumpHeightThreshold;
-	const bool targetIsAhead = std::abs((int)deltaX) < 144;
+	const bool targetIsAhead = std::abs((int)deltaX) < 176;
 
-	if (mPlayer2AI.mHasLastPosition && !player2InAir && player2Pushing &&
+	if (mPlayer2AI.mJumpCooldown > 0)
+		--mPlayer2AI.mJumpCooldown;
+	if (mPlayer2AI.mAbilityCooldown > 0)
+		--mPlayer2AI.mAbilityCooldown;
+
+	uint16 buttons = 0;
+
+	// Small dead zone plus velocity-aware braking helps avoid left/right oscillation.
+	if (deltaX > deadZone && player2VelocityX < 0x500)
+		buttons |= (uint16)ControlsIn::Button::RIGHT;
+	else if (deltaX < -deadZone && player2VelocityX > -0x500)
+		buttons |= (uint16)ControlsIn::Button::LEFT;
+
+	if (mPlayer2AI.mHasLastPosition && !player2InAir &&
 		std::abs((int)deltaX) > followDistance && std::abs(player2X - mPlayer2AI.mLastX) <= 1)
 	{
 		if (mPlayer2AI.mStuckFrames < 600)
 			++mPlayer2AI.mStuckFrames;
 	}
-	else
+	else if (std::abs((int)deltaX) <= followDistance / 2 || (player2InAir && !player2Pushing))
 	{
 		mPlayer2AI.mStuckFrames = 0;
+	}
+	else if (mPlayer2AI.mStuckFrames > 0)
+	{
+		--mPlayer2AI.mStuckFrames;
 	}
 	mPlayer2AI.mLastX = player2X;
 	mPlayer2AI.mHasLastPosition = true;
 
 	const bool shouldJump = !player2InAir && targetIsAhead &&
-		(targetIsAbove || (player1InAir && std::abs((int)deltaX) > 28) || mPlayer2AI.mStuckFrames >= stuckLimit);
-
+		(targetIsAbove || (player1InAir && std::abs((int)deltaX) > 30) || mPlayer2AI.mStuckFrames >= stuckLimit);
 	if (shouldJump && mPlayer2AI.mJumpCooldown == 0)
 	{
 		mPlayer2AI.mJumpFrames = 2;
 		mPlayer2AI.mJumpCooldown = jumpCooldown;
 		mPlayer2AI.mStuckFrames = 0;
+	}
+
+	// Characters have different mid-air actions. Use the same input path as a real second controller.
+	const bool tailsFlying = (player2Character == 1 && player2State >= 0x20 && player2State <= 0x24);
+	if (player2InAir && targetIsAhead && targetIsAbove && player2DoubleJumpState == 0 &&
+		(player2Character == 1 || player2Character == 2) && mPlayer2AI.mAbilityCooldown == 0)
+	{
+		// Tails starts flight; Knuckles starts a glide when jump is pressed again in mid-air.
+		mPlayer2AI.mJumpFrames = 1;
+		mPlayer2AI.mAbilityCooldown = abilityCooldown;
+	}
+
+	if (tailsFlying && targetIsAbove && player2FlightCountdown > 0)
+	{
+		// Tails uses Up to climb while flying; short jump taps give an additional lift impulse.
+		buttons |= (uint16)ControlsIn::Button::UP;
+		if (mPlayer2AI.mDifficulty > 0 && mPlayer2AI.mAbilityCooldown == 0 && deltaY > 36)
+		{
+			mPlayer2AI.mJumpFrames = 1;
+			mPlayer2AI.mAbilityCooldown = abilityCooldown;
+		}
 	}
 
 	if (mPlayer2AI.mJumpFrames > 0)
@@ -733,16 +778,8 @@ void Game::updatePlayerAI()
 		--mPlayer2AI.mJumpFrames;
 	}
 
-	if (mPlayer2AI.mDifficulty == 2 && player2InAir && targetIsAbove &&
-		std::abs((int)deltaX) < 112 && mPlayer2AI.mJumpCooldown == 0)
-	{
-		buttons |= (uint16)ControlsIn::Button::A;
-		mPlayer2AI.mJumpCooldown = 12;
-	}
-
 	ControlsIn::instance().injectInput(1, buttons);
 }
-
 void Game::onUpdateControls()
 {
 	updatePlayerAI();
