@@ -608,12 +608,12 @@ bool Game::AI_setDifficulty(uint8 playerIndex, uint8 difficulty)
 	return true;
 }
 
-bool Game::AI_isEnabled(uint8 playerIndex) const
+bool Game::AI_isEnabled(uint8 playerIndex)
 {
 	return playerIndex == 1 && mPlayer2AI.mEnabled;
 }
 
-uint8 Game::AI_getDifficulty(uint8 playerIndex) const
+uint8 Game::AI_getDifficulty(uint8 playerIndex)
 {
 	return (playerIndex == 1) ? mPlayer2AI.mDifficulty : 0;
 }
