@@ -328,7 +328,6 @@ namespace
 			clear();
 			mHeadingFont.load(L"RSDKv4/Data/Game/Menu/Heading_EN");
 			if (!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
-				!FileHelper::loadTexture(mSegaIDTexture, L"RSDKv4/Data/Game/Menu/SegaID.png", false) ||
 				!FileHelper::loadTexture(mLogoTexture, L"RSDKv4/Data/Game/Menu/SonicLogo.png", false) ||
 				!mIntroMesh.load(L"RSDKv4/Data/Game/Models/Intro.bin"))
 			{
@@ -921,6 +920,7 @@ namespace
 		{
 			clear();
 			mHeadingFont.load(L"RSDKv4/Data/Game/Menu/Heading_EN");
+			FileHelper::loadTexture(mSegaIDTexture, L"RSDKv4/Data/Game/Menu/SegaID.png", false);
 			if (!FileHelper::loadTexture(mBackgroundTexture, L"RSDKv4/Data/Game/Menu/BG1.png", false) ||
 				!FileHelper::loadTexture(mCircleTexture, L"RSDKv4/Data/Game/Menu/Circle.png", false) ||
 				!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
@@ -1401,7 +1401,9 @@ void GameApp::deinitialize()
 {
 #if defined(PLATFORM_ANDROID)
 	getRSDKv4TitleIntro().clear();
+	getRSDKv4MainMenu().clear();
 	mRSDKv4IntroActive = false;
+	mRSDKv4MainMenuActive = false;
 	unmountRSDKv4DataPack();
 #endif
 	// Remove children that get explicitly deleted
@@ -1432,45 +1434,47 @@ void GameApp::update(float timeElapsed)
 	GuiBase::update(timeElapsed);
 
 #if defined(PLATFORM_ANDROID)
-	if (mRSDKv4IntroActive)
+	if (mRSDKv4IntroActive || mRSDKv4MainMenuActive)
 	{
 		const float dt = std::min(timeElapsed, 0.05f);
-		if (mRSDKv4IntroInputLock > 0.0f)
-			mRSDKv4IntroInputLock = std::max(0.0f, mRSDKv4IntroInputLock - dt);
-
-		const bool inputDown = InputManager::instance().anythingPressed();
-		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
-		mRSDKv4PrevInputDown = inputDown;
 		if (mRSDKv4MainMenuActive)
 		{
 			getRSDKv4MainMenu().update(dt);
 		}
-		RSDKv4TitleIntro& intro = getRSDKv4TitleIntro();
-		const bool finished = intro.update(dt, pressed);
-		if (intro.takeStopMusicRequest())
-			AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
-		if (finished)
+		else if (mRSDKv4IntroActive)
 		{
-			mRSDKv4IntroActive = false;
-			mRSDKv4MainMenuActive = false;
-			intro.clear();
-			if (getRSDKv4MainMenu().initialize())
+			if (mRSDKv4IntroInputLock > 0.0f)
+				mRSDKv4IntroInputLock = std::max(0.0f, mRSDKv4IntroInputLock - dt);
+
+			const bool inputDown = InputManager::instance().anythingPressed();
+			const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
+			mRSDKv4PrevInputDown = inputDown;
+			RSDKv4TitleIntro& intro = getRSDKv4TitleIntro();
+			const bool finished = intro.update(dt, pressed);
+			if (intro.takeStopMusicRequest())
+				AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+			if (finished)
 			{
-				mRSDKv4MainMenuActive = true;
-				const std::string audioKeyName = "RSDKv4.MainMenu";
-				AudioCollection& audioCollection = AudioOut::instance().getAudioCollection();
-				if (audioCollection.registerExternalMusic(audioKeyName, L"RSDKv4/Data/Music/MainMenu.ogg",
-					AudioCollection::Package::ORIGINAL, true, 106596))
+				mRSDKv4IntroActive = false;
+				intro.clear();
+				if (getRSDKv4MainMenu().initialize())
 				{
-					const uint64 audioKey = rmx::getMurmur2_64(audioKeyName);
-					AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
-					AudioOut::instance().playAudioDirect(audioKey, AudioOut::SoundRegType::MUSIC, AudioOut::CONTEXT_MENU);
+					mRSDKv4MainMenuActive = true;
+					const std::string audioKeyName = "RSDKv4.MainMenu";
+					AudioCollection& audioCollection = AudioOut::instance().getAudioCollection();
+					if (audioCollection.registerExternalMusic(audioKeyName, L"RSDKv4/Data/Music/MainMenu.ogg",
+						AudioCollection::Package::ORIGINAL, true, 106596))
+					{
+						const uint64 audioKey = rmx::getMurmur2_64(audioKeyName);
+						AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+						AudioOut::instance().playAudioDirect(audioKey, AudioOut::SoundRegType::MUSIC, AudioOut::CONTEXT_MENU);
+					}
 				}
-			}
-			else
-			{
-				mRSDKv4MainMenuActive = false;
-				Game::instance().startIntoTitleScreen();
+				else
+				{
+					mRSDKv4MainMenuActive = false;
+					Game::instance().startIntoTitleScreen();
+				}
 			}
 		}
 	}
@@ -1764,6 +1768,8 @@ void GameApp::gotoPhase(int phaseNumber)
 			mCurrentState = State::TITLE_SCREEN;
 #if defined(PLATFORM_ANDROID)
 			mRSDKv4IntroActive = false;
+			mRSDKv4MainMenuActive = false;
+			getRSDKv4MainMenu().clear();
 			if (isRSDKv4DataPackMounted() && getRSDKv4TitleIntro().initialize())
 			{
 				const std::string audioKeyName = "RSDKv4.MenuIntro";
