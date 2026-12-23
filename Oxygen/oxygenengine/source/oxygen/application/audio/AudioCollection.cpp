@@ -321,6 +321,53 @@ bool AudioCollection::loadFromJson(const std::wstring& basepath, const std::wstr
 	return true;
 }
 
+bool AudioCollection::registerExternalMusic(std::string_view keyString, const std::wstring& sourceFile, Package package, bool looping, uint32 loopStart)
+{
+	if (keyString.empty() || sourceFile.empty() || package >= Package::_NUM)
+		return false;
+
+	const std::string key(keyString);
+	const uint64 keyId = rmx::getMurmur2_64(key);
+	auto existing = mUniqueAudioDefinitions.find(keyId);
+	if (existing != mUniqueAudioDefinitions.end() && !existing->second.mAllKeyIds.empty())
+	{
+		AudioDefinition& existingDefinition = existing->second;
+		for (SourceRegistration& source : existingDefinition.mSources)
+		{
+			if (source.mType == SourceRegistration::Type::FILE && source.mPackage == package && source.mSourceFile == sourceFile)
+			{
+				existingDefinition.mActiveSource = &source;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	AudioDefinition& audioDefinition = mUniqueAudioDefinitions[keyId];
+	audioDefinition.mPrimaryKeyId = keyId;
+	audioDefinition.mNumericKey = -1;
+	audioDefinition.mKeyString = key;
+	audioDefinition.mDisplayName = key;
+	audioDefinition.mType = AudioDefinition::Type::MUSIC;
+	audioDefinition.mChannel = 0;
+	audioDefinition.mAllKeyIds.push_back(keyId);
+	registerAudioDefinitionKeyIds(audioDefinition);
+
+	SourceRegistration& source = audioDefinition.mSources.emplace_back();
+	source.mAudioDefinition = &audioDefinition;
+	source.mPackage = package;
+	source.mType = SourceRegistration::Type::FILE;
+	source.mSourceFile = sourceFile;
+	source.mIsLooping = looping;
+	source.mLoopStart = loopStart;
+	source.mVolume = 1.0f;
+	audioDefinition.mActiveSource = &source;
+
+	++mNumSourcesByPackageType[(size_t)package];
+	++mChangeCounter;
+	return true;
+}
+
 void AudioCollection::registerAudioDefinitionKeyIds(AudioDefinition& audioDefinition)
 {
 	for (uint64 keyId : audioDefinition.mAllKeyIds)
