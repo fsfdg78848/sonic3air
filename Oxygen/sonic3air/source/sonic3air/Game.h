@@ -97,8 +97,8 @@ private:
 	bool AI_enablePlayer(uint8 playerIndex, uint8 difficulty);
 	bool AI_disablePlayer(uint8 playerIndex);
 	bool AI_setDifficulty(uint8 playerIndex, uint8 difficulty);
-	bool AI_isEnabled(uint8 playerIndex) const;
-	uint8 AI_getDifficulty(uint8 playerIndex) const;
+	bool AI_isEnabled(uint8 playerIndex);
+	uint8 AI_getDifficulty(uint8 playerIndex);
 	void checkActiveModsUsedFeatures();
 
 	void startIntoGameInternal();
