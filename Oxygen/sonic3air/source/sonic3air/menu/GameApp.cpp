@@ -916,6 +916,21 @@ namespace
 	class RSDKv4MainMenu
 	{
 	public:
+		enum class PendingAction
+		{
+			NONE,
+			START_GAME,
+			TIME_ATTACK,
+			OPTIONS
+		};
+
+		PendingAction takePendingAction()
+		{
+			const PendingAction action = mPendingAction;
+			mPendingAction = PendingAction::NONE;
+			return action;
+		}
+
 		bool initialize()
 		{
 			clear();
@@ -956,6 +971,7 @@ namespace
 			mConfirmTimer = 0.0f;
 			mStartGamePending = false;
 			mStartGameTimer = 0.0f;
+			mPendingAction = PendingAction::NONE;
 			mTouchActive = false;
 			mTouchMoved = false;
 			for (float& scale : mButtonScales)
@@ -1243,11 +1259,22 @@ namespace
 
 		void confirmSelectedButton()
 		{
+			if (mStartGamePending)
+				return;
+
+			const int selected = getSelectedButton();
+			PendingAction action = PendingAction::NONE;
+			if (selected == 0)
+				action = PendingAction::START_GAME;
+			else if (selected == 1)
+				action = PendingAction::TIME_ATTACK;
+			else if (selected == mButtonCount - 1)
+				action = PendingAction::OPTIONS;
+
 			mConfirmTimer = 0.55f;
-			// Start Game enters S3AIR's existing Data Select and persistent save-slot flow.
-			// The other RSDK menu entries are connected in their own menu-port stages.
-			if (getSelectedButton() == 0 && !mStartGamePending)
+			if (action != PendingAction::NONE)
 			{
+				mPendingAction = action;
 				mStartGamePending = true;
 				mStartGameTimer = 0.30f;
 			}
@@ -1514,6 +1541,7 @@ namespace
 		float mConfirmTimer = 0.0f;
 		bool mStartGamePending = false;
 		float mStartGameTimer = 0.0f;
+		PendingAction mPendingAction = PendingAction::NONE;
 		Vec2f mTouchStart;
 		Vec2f mTouchLast;
 		bool mTouchActive = false;
@@ -1630,15 +1658,52 @@ void GameApp::update(float timeElapsed)
 		const float dt = std::min(timeElapsed, 0.05f);
 		if (mRSDKv4MainMenuActive)
 		{
-			if (getRSDKv4MainMenu().update(dt, mGameView->getGameViewportRect(), FTX::screenSize()))
+			RSDKv4MainMenu& mainMenu = getRSDKv4MainMenu();
+			if (mainMenu.update(dt, mGameView->getGameViewportRect(), FTX::screenSize()))
 			{
-				// Use the actual S3AIR data-select flow and its persistent save slots.
+				const RSDKv4MainMenu::PendingAction action = mainMenu.takePendingAction();
 				mRSDKv4MainMenuActive = false;
-				getRSDKv4MainMenu().clear();
+				mainMenu.clear();
 				AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
 				InputManager::instance().setTouchInputMode(InputManager::TouchInputMode::NORMAL_CONTROLS);
-				Game::instance().startIntoDataSelect();
-				onStartGame();
+
+				switch (action)
+				{
+					case RSDKv4MainMenu::PendingAction::START_GAME:
+					{
+						Game::instance().startIntoDataSelect();
+						onStartGame();
+						break;
+					}
+
+					case RSDKv4MainMenu::PendingAction::TIME_ATTACK:
+					{
+						mCurrentState = State::MAIN_MENU;
+						if (mMenuBackground->getParent() != mGameView)
+							mGameView->addChild(*mMenuBackground);
+						mMenuBackground->openTimeAttackMenu();
+						mGameView->startFadingIn();
+						break;
+					}
+
+					case RSDKv4MainMenu::PendingAction::OPTIONS:
+					{
+						mCurrentState = State::MAIN_MENU;
+						if (mMenuBackground->getParent() != mGameView)
+							mGameView->addChild(*mMenuBackground);
+						mMenuBackground->openOptions(false);
+						mGameView->startFadingIn();
+						break;
+					}
+
+					case RSDKv4MainMenu::PendingAction::NONE:
+					default:
+					{
+						if (getRSDKv4MainMenu().initialize())
+							mRSDKv4MainMenuActive = true;
+						break;
+					}
+				}
 			}
 		}
 		else if (mRSDKv4IntroActive)
