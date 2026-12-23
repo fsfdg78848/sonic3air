@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <unordered_map>
 #include <sstream>
 #include <cstdlib>
 #include "oxygen/menu/imgui/ImGuiManager.h"
@@ -209,6 +210,11 @@ namespace
 					continue;
 
 				std::unordered_map<std::string, int> values;
+				auto getValue = [&values](const char* key, int fallback) -> int
+				{
+					const auto it = values.find(key);
+					return (it != values.end()) ? it->second : fallback;
+				};
 				std::string token;
 				while (row >> token)
 				{
@@ -223,22 +229,22 @@ namespace
 
 				if (section == "common")
 				{
-					mBase = mapFindOrDefault(values, std::string("base"), 0);
-					mLineHeight = mapFindOrDefault(values, std::string("lineHeight"), 0);
+					mBase = getValue("base", 0);
+					mLineHeight = getValue("lineHeight", 0);
 				}
 				else if (section == "char")
 				{
-					const int id = mapFindOrDefault(values, std::string("id"), -1);
+					const int id = getValue("id", -1);
 					if (id < 0 || id > 0x10ffff)
 						continue;
 					Glyph glyph;
-					glyph.x = mapFindOrDefault(values, std::string("x"), 0);
-					glyph.y = mapFindOrDefault(values, std::string("y"), 0);
-					glyph.width = mapFindOrDefault(values, std::string("width"), 0);
-					glyph.height = mapFindOrDefault(values, std::string("height"), 0);
-					glyph.xOffset = mapFindOrDefault(values, std::string("xoffset"), 0);
-					glyph.yOffset = mapFindOrDefault(values, std::string("yoffset"), 0);
-					glyph.xAdvance = mapFindOrDefault(values, std::string("xadvance"), 0);
+					glyph.x = getValue("x", 0);
+					glyph.y = getValue("y", 0);
+					glyph.width = getValue("width", 0);
+					glyph.height = getValue("height", 0);
+					glyph.xOffset = getValue("xoffset", 0);
+					glyph.yOffset = getValue("yoffset", 0);
+					glyph.xAdvance = getValue("xadvance", 0);
 					mGlyphs[id] = glyph;
 				}
 			}
@@ -322,6 +328,7 @@ namespace
 			clear();
 			mHeadingFont.load(L"RSDKv4/Data/Game/Menu/Heading_EN");
 			if (!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
+				!FileHelper::loadTexture(mSegaIDTexture, L"RSDKv4/Data/Game/Menu/SegaID.png", false) ||
 				!FileHelper::loadTexture(mLogoTexture, L"RSDKv4/Data/Game/Menu/SonicLogo.png", false) ||
 				!mIntroMesh.load(L"RSDKv4/Data/Game/Models/Intro.bin"))
 			{
@@ -907,6 +914,429 @@ namespace
 		bool mStopMusicRequested = false;
 		float mTime = 0.0f;
 	};
+	class RSDKv4MainMenu
+	{
+	public:
+		bool initialize()
+		{
+			clear();
+			mHeadingFont.load(L"RSDKv4/Data/Game/Menu/Heading_EN");
+			if (!FileHelper::loadTexture(mBackgroundTexture, L"RSDKv4/Data/Game/Menu/BG1.png", false) ||
+				!FileHelper::loadTexture(mCircleTexture, L"RSDKv4/Data/Game/Menu/Circle.png", false) ||
+				!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
+				!mBackgroundCircle1.load(L"RSDKv4/Data/Game/Models/BGCircle1.bin") ||
+				!mBackgroundCircle2.load(L"RSDKv4/Data/Game/Models/BGCircle2.bin") ||
+				!mBackgroundLines.load(L"RSDKv4/Data/Game/Models/BGLines.bin") ||
+				!mTimeAttackMesh.load(L"RSDKv4/Data/Game/Models/TimeAttack.bin") ||
+				!mOptionsMesh.load(L"RSDKv4/Data/Game/Models/Options.bin"))
+			{
+				clear();
+				return false;
+			}
+
+			if (!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_US.png", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
+				!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_EU.png", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
+				!tryStartCartridge(L"RSDKv4/Data/Game/Models/Package_JP.png", L"RSDKv4/Data/Game/Models/JPCartridge.bin"))
+			{
+				clear();
+				return false;
+			}
+
+			mTime = 0.0f;
+			mFadeTimer = 0.0f;
+			mCircle1Rotation = 0.0f;
+			mCircle2Rotation = 0.0f;
+			mLineFrame = 0.0f;
+			mTimeAttackFrame = 0.0f;
+			mButtonMovePos = 0.0f;
+			mZ1 = -32.0f;
+			mZ2 = -64.0f;
+			mZLines = -128.0f;
+			for (float& angle : mButtonAngles)
+				angle = 0.0f;
+			return true;
+		}
+
+		void clear()
+		{
+			mBackgroundTexture.clearBitmap();
+			mCircleTexture.clearBitmap();
+			mIntroTexture.clearBitmap();
+			mSegaIDTexture.clearBitmap();
+			mPackageTexture.clearBitmap();
+			mHeadingFont.clear();
+			mBackgroundCircle1 = RSDKv4Model();
+			mBackgroundCircle2 = RSDKv4Model();
+			mBackgroundLines = RSDKv4Model();
+			mStartCartridgeMesh = RSDKv4Model();
+			mTimeAttackMesh = RSDKv4Model();
+			mOptionsMesh = RSDKv4Model();
+			mTime = 0.0f;
+			mFadeTimer = 0.0f;
+			mCircle1Rotation = 0.0f;
+			mCircle2Rotation = 0.0f;
+			mLineFrame = 0.0f;
+			mTimeAttackFrame = 0.0f;
+			mButtonMovePos = 0.0f;
+			mZ1 = -32.0f;
+			mZ2 = -64.0f;
+			mZLines = -128.0f;
+			for (float& angle : mButtonAngles)
+				angle = 0.0f;
+		}
+
+		void update(float dt)
+		{
+			dt = std::min(std::max(dt, 0.0f), 0.05f);
+			if (dt <= 0.0f)
+				return;
+
+			mTime += dt;
+			mFadeTimer = std::min(1.5f, mFadeTimer + dt);
+			mCircle1Rotation -= dt;
+			if (mCircle1Rotation < -1.57079632679f)
+				mCircle1Rotation += 1.57079632679f;
+			mCircle2Rotation += dt;
+			if (mCircle2Rotation > 1.57079632679f)
+				mCircle2Rotation -= 1.57079632679f;
+
+			mLineFrame += dt * 8.0f;
+			if (mBackgroundLines.mFrameCount > 0 && mLineFrame >= (float)mBackgroundLines.mFrameCount)
+				mLineFrame = std::fmod(mLineFrame, (float)mBackgroundLines.mFrameCount);
+			mTimeAttackFrame += dt * 16.0f;
+			if (mTimeAttackFrame >= 16.0f)
+				mTimeAttackFrame = std::fmod(mTimeAttackFrame, 16.0f);
+
+			for (float& angle : mButtonAngles)
+			{
+				angle -= dt;
+				if (angle < -1.57079632679f)
+					angle += 1.57079632679f;
+			}
+
+			const float speed = std::max(0.01f, dt * 60.0f * 16.0f);
+			mZ1 += (160.0f - mZ1) / speed;
+			mZ2 += (160.0f - mZ2) / (speed * 1.125f);
+			mZLines += (160.0f - mZLines) / (speed * 1.25f);
+		}
+
+		void render(Drawer& drawer, const Recti& viewport)
+		{
+			const Vec2i vp = viewport.getPos();
+			const Vec2i size = viewport.getSize();
+			if (size.x <= 0 || size.y <= 0)
+				return;
+
+			const float sx = (float)size.x / 424.0f;
+			const float sy = (float)size.y / 240.0f;
+			const float fade = std::min(1.0f, mFadeTimer / 1.5f);
+			const Rectf full((float)vp.x, (float)vp.y, (float)size.x, (float)size.y);
+
+			drawer.setBlendMode(BlendMode::OPAQUE);
+			drawer.drawRect(full, Color(248.0f / 255.0f, 248.0f / 255.0f, 248.0f / 255.0f, 1.0f));
+			drawRSDKImage(drawer, vp, sx, sy, mBackgroundTexture, -64.0f, 0.0f, 0.45f, 0.45f,
+				256.0f, 256.0f, 512.0f, 512.0f, 0.0f, 0.0f, Color(224.0f / 255.0f, 208.0f / 255.0f, 192.0f / 255.0f, fade));
+
+			const Matrix4 circle1 = buildTransform(1.0f, 0.0f, 0.0f, mCircle1Rotation, 120.0f, 94.0f, mZ1);
+			const Matrix4 circle2 = buildTransform(1.0f, 0.0f, 0.0f, mCircle2Rotation, 4.0f, 150.0f, mZ2);
+			const Matrix4 lines = buildTransform(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, mZLines);
+			drawSolidModel(drawer, mBackgroundCircle1, 0.0f, circle1, vp, sx, sy,
+				Color(224.0f / 255.0f, 208.0f / 255.0f, 192.0f / 255.0f, fade));
+			drawSolidModel(drawer, mBackgroundCircle2, 0.0f, circle2, vp, sx, sy,
+				Color(224.0f / 255.0f, 208.0f / 255.0f, 192.0f / 255.0f, fade));
+			drawSolidModel(drawer, mBackgroundLines, mLineFrame, lines, vp, sx, sy,
+				Color(224.0f / 255.0f, 0.0f, 0.0f, fade));
+
+			const char* labels[3] = { "START GAME", "TIME ATTACK", "HELP & OPTIONS" };
+			for (int i = 0; i < 3; ++i)
+			{
+				const float angle = mButtonMovePos + (float)i * 0.15707964f;
+				const float x = 1024.0f * std::sin(angle);
+				const float y = 128.0f * std::sin(angle) + 16.0f;
+				const float z = -512.0f * std::cos(angle) + 672.0f;
+				const float perspective = 160.0f / std::max(1.0f, z);
+				const float centerX = 212.0f + 136.0f * x / std::max(1.0f, z);
+				const float centerY = 120.0f - 160.0f * y / std::max(1.0f, z);
+				const Color circleTint = (i == 0) ? Color(1.0f, 0.75f, 0.0f, fade) : Color(1.0f, 1.0f, 0.0f, fade);
+				drawRSDKImage(drawer, vp, sx, sy, mCircleTexture, centerX - 212.0f, 120.0f - centerY,
+					0.2f * perspective, 0.2f * perspective, 256.0f, 256.0f, 512.0f, 512.0f,
+					0.0f, 0.0f, circleTint);
+
+				const float rotation = mButtonAngles[i];
+				if (i == 0)
+				{
+					const Matrix4 matrix = buildTransform(1.0f, std::sin(rotation), rotation, 0.0f, x, y, z - 8.0f);
+					drawTexturedModel(drawer, mStartCartridgeMesh, mPackageTexture, 0.0f, matrix, vp, sx, sy, true);
+				}
+				else if (i == 1)
+				{
+					const Matrix4 matrix = buildTransform(1.0f, 0.0f, std::sin(rotation) * 0.5f, 0.0f, x, y, z - 8.0f);
+					drawTexturedModel(drawer, mTimeAttackMesh, mIntroTexture, mTimeAttackFrame, matrix, vp, sx, sy, true);
+				}
+				else
+				{
+					const Matrix4 matrix = buildTransform(1.0f, 0.0f, 0.0f, rotation, x, y, z - 8.0f);
+					drawTexturedModel(drawer, mOptionsMesh, mIntroTexture, 0.0f, matrix, vp, sx, sy, true);
+				}
+
+				if (std::abs(x) < 8.0f)
+				{
+					const float textScale = 0.15f * perspective;
+					const float alpha = fade;
+					mHeadingFont.drawText(drawer, vp, sx, sy, labels[i],
+						136.0f * x / std::max(1.0f, z),
+						160.0f * (y - 72.0f) / std::max(1.0f, z),
+						textScale, alpha);
+				}
+			}
+
+			// The original mobile menu places the SEGA ID badge in the lower-right corner.
+			if (mSegaIDTexture.isValid())
+			{
+				drawRSDKImage(drawer, vp, sx, sy, mSegaIDTexture, 180.0f, -92.0f, 0.25f, 0.25f,
+					64.0f, 64.0f, 128.0f, 128.0f, 0.0f, 0.0f, Color(1.0f, 1.0f, 1.0f, fade));
+			}
+		}
+
+	private:
+		struct Matrix4 { float m[4][4] = {}; };
+
+		static Matrix4 identityMatrix()
+		{
+			Matrix4 r;
+			for (int i = 0; i < 4; ++i)
+				r.m[i][i] = 1.0f;
+			return r;
+		}
+
+		static Matrix4 multiply(const Matrix4& a, const Matrix4& b)
+		{
+			Matrix4 r;
+			for (int y = 0; y < 4; ++y)
+				for (int x = 0; x < 4; ++x)
+					for (int k = 0; k < 4; ++k)
+						r.m[y][x] += a.m[y][k] * b.m[k][x];
+			return r;
+		}
+
+		static Matrix4 buildTransform(float scale, float rotationX, float rotationY, float rotationZ,
+			float x, float y, float z)
+		{
+			const float sx = std::sin(rotationX), cx = std::cos(rotationX);
+			const float sy = std::sin(rotationY), cy = std::cos(rotationY);
+			const float sz = std::sin(rotationZ), cz = std::cos(rotationZ);
+			Matrix4 s = identityMatrix();
+			s.m[0][0] = scale; s.m[1][1] = scale; s.m[2][2] = scale;
+			Matrix4 r = identityMatrix();
+			r.m[0][0] = (cz * cy) + (sz * (sy * sx));
+			r.m[0][1] = (sz * cy) - (cz * (sy * sx));
+			r.m[0][2] = sy * cx;
+			r.m[1][0] = sz * -cx;
+			r.m[1][1] = cz * cx;
+			r.m[1][2] = sx;
+			r.m[2][0] = (sz * (cy * sx)) - (cz * sy);
+			r.m[2][1] = (sz * -sy) - (cz * (cy * sx));
+			r.m[2][2] = cy * cx;
+			Matrix4 t = identityMatrix();
+			t.m[3][0] = x; t.m[3][1] = y; t.m[3][2] = z;
+			return multiply(multiply(s, r), t);
+		}
+
+		static void drawRSDKImage(Drawer& drawer, const Vec2i& vp, float sx, float sy, DrawerTexture& texture,
+			float x, float y, float scaleX, float scaleY, float pivotX, float pivotY,
+			float width, float height, float srcX, float srcY, const Color& tint)
+		{
+			if (!texture.isValid() || tint.a <= 0.0f)
+				return;
+			const float left = 212.0f + x - pivotX * scaleX;
+			const float top = 120.0f - y - pivotY * scaleY;
+			drawer.setBlendMode(BlendMode::ALPHA);
+			drawer.drawRect(Rectf((float)vp.x + left * sx, (float)vp.y + top * sy,
+				width * scaleX * sx, height * scaleY * sy),
+				texture, Recti((int)srcX, (int)srcY, (int)width, (int)height), tint);
+		}
+
+		static void fetchVertex(const RSDKv4Model& model, size_t index, int frameA, int frameB, float blend,
+			RSDKv4ModelVertex& out)
+		{
+			if (model.mFrameCount > 1)
+			{
+				const size_t baseA = (size_t)frameA * model.mUVs.size() + index;
+				const size_t baseB = (size_t)frameB * model.mUVs.size() + index;
+				const RSDKv4ModelVertex& a = model.mFrames[baseA];
+				const RSDKv4ModelVertex& b = model.mFrames[baseB];
+				out.x = a.x + (b.x - a.x) * blend;
+				out.y = a.y + (b.y - a.y) * blend;
+				out.z = a.z + (b.z - a.z) * blend;
+				out.nx = a.nx + (b.nx - a.nx) * blend;
+				out.ny = a.ny + (b.ny - a.ny) * blend;
+				out.nz = a.nz + (b.nz - a.nz) * blend;
+			}
+			else
+			{
+				out = model.mStaticVertices[index];
+			}
+		}
+
+		static void projectVertex(const RSDKv4ModelVertex& v, const Matrix4& matrix,
+			const Vec2i& vp, float sx, float sy, float u, float vv,
+			float& x, float& y, float& z, float& nx, float& ny, float& nz, float& cx, float& cy, float& cz)
+		{
+			const float rx = v.x * matrix.m[0][0] + v.y * matrix.m[1][0] + v.z * matrix.m[2][0] + matrix.m[3][0];
+			const float ry = v.x * matrix.m[0][1] + v.y * matrix.m[1][1] + v.z * matrix.m[2][1] + matrix.m[3][1];
+			const float rz = v.x * matrix.m[0][2] + v.y * matrix.m[1][2] + v.z * matrix.m[2][2] + matrix.m[3][2];
+			x = (float)vp.x + (212.0f + 136.0f * rx / std::max(1.0f, rz)) * sx;
+			y = (float)vp.y + (120.0f - 160.0f * ry / std::max(1.0f, rz)) * sy;
+			z = rz;
+			nx = v.nx * matrix.m[0][0] + v.ny * matrix.m[1][0] + v.nz * matrix.m[2][0];
+			ny = v.nx * matrix.m[0][1] + v.ny * matrix.m[1][1] + v.nz * matrix.m[2][1];
+			nz = v.nx * matrix.m[0][2] + v.ny * matrix.m[1][2] + v.nz * matrix.m[2][2];
+			const float n = std::sqrt(nx * nx + ny * ny + nz * nz);
+			if (n > 0.0001f) { nx /= n; ny /= n; nz /= n; }
+			cx = rx; cy = ry; cz = rz;
+			(void)u; (void)vv;
+		}
+
+		void drawSolidModel(Drawer& drawer, const RSDKv4Model& model, float frame, const Matrix4& matrix,
+			const Vec2i& vp, float sx, float sy, const Color& color)
+		{
+			if (model.mUVs.empty() || model.mIndices.empty() || model.mFrameCount == 0 || color.a <= 0.0f)
+				return;
+			const int fa = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
+			const int fb = std::min(fa + 1, (int)model.mFrameCount - 1);
+			const float blend = std::min(std::max(frame - (float)fa, 0.0f), 1.0f);
+			struct V { float x, y, z; };
+			std::vector<V> p(model.mUVs.size());
+			for (size_t i = 0; i < p.size(); ++i)
+			{
+				RSDKv4ModelVertex v;
+				fetchVertex(model, i, fa, fb, blend, v);
+				float nx, ny, nz, cx, cy, cz;
+				projectVertex(v, matrix, vp, sx, sy, 0.0f, 0.0f, p[i].x, p[i].y, p[i].z, nx, ny, nz, cx, cy, cz);
+			}
+			std::vector<DrawerMeshVertex_P2_C4> vertices;
+			vertices.reserve(model.mIndices.size());
+			for (size_t i = 0; i + 2 < model.mIndices.size(); i += 3)
+			{
+				const uint16 ia = model.mIndices[i], ib = model.mIndices[i + 1], ic = model.mIndices[i + 2];
+				if (p[ia].z <= 1.0f || p[ib].z <= 1.0f || p[ic].z <= 1.0f)
+					continue;
+				vertices.push_back({ Vec2f(p[ia].x, p[ia].y), color });
+				vertices.push_back({ Vec2f(p[ib].x, p[ib].y), color });
+				vertices.push_back({ Vec2f(p[ic].x, p[ic].y), color });
+			}
+			if (!vertices.empty())
+			{
+				drawer.setBlendMode(BlendMode::ALPHA);
+				drawer.drawMesh(vertices);
+			}
+		}
+
+		void drawTexturedModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, float frame,
+			const Matrix4& matrix, const Vec2i& vp, float sx, float sy, bool normals)
+		{
+			if (model.mUVs.empty() || model.mIndices.empty() || !texture.isValid() || model.mFrameCount == 0)
+				return;
+			const int fa = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
+			const int fb = std::min(fa + 1, (int)model.mFrameCount - 1);
+			const float blend = std::min(std::max(frame - (float)fa, 0.0f), 1.0f);
+			struct V { float x, y, z, u, v, nx, ny, nz, cx, cy, cz; };
+			std::vector<V> p(model.mUVs.size());
+			for (size_t i = 0; i < p.size(); ++i)
+			{
+				RSDKv4ModelVertex vertex;
+				fetchVertex(model, i, fa, fb, blend, vertex);
+				projectVertex(vertex, matrix, vp, sx, sy, model.mUVs[i].u, model.mUVs[i].v,
+					p[i].x, p[i].y, p[i].z, p[i].nx, p[i].ny, p[i].nz, p[i].cx, p[i].cy, p[i].cz);
+				p[i].u = model.mUVs[i].u;
+				p[i].v = model.mUVs[i].v;
+			}
+			struct Tri { float depth; DrawerMeshVertex v[3]; DrawerMeshVertex_P2_C4 shade[3]; };
+			std::vector<Tri> tris;
+			tris.reserve(model.mIndices.size() / 3);
+			for (size_t i = 0; i + 2 < model.mIndices.size(); i += 3)
+			{
+				const V& a = p[model.mIndices[i]], &b = p[model.mIndices[i + 1]], &c = p[model.mIndices[i + 2]];
+				if (a.z <= 1.0f || b.z <= 1.0f || c.z <= 1.0f)
+					continue;
+				Tri tri = {};
+				tri.depth = (a.z + b.z + c.z) / 3.0f;
+				const V* source[3] = { &a, &b, &c };
+				for (int k = 0; k < 3; ++k)
+				{
+					const V& v = *source[k];
+					tri.v[k] = { Vec2f(v.x, v.y), Vec2f(v.u, v.v) };
+					float shade = 0.0f;
+					if (normals)
+					{
+						float lx = -v.cx, ly = -v.cy, lz = -v.cz;
+						const float ln = std::sqrt(lx * lx + ly * ly + lz * lz);
+						if (ln > 0.0001f) { lx /= ln; ly /= ln; lz /= ln; }
+						const float diffuse = std::max(0.0f, v.nx * lx + v.ny * ly + v.nz * lz);
+						const float brightness = 0.55f + 0.45f * diffuse;
+						shade = (1.0f - brightness) * 0.65f;
+					}
+					tri.shade[k] = { Vec2f(v.x, v.y), Color(0.0f, 0.0f, 0.0f, shade) };
+				}
+				tris.push_back(tri);
+			}
+			std::sort(tris.begin(), tris.end(), [](const Tri& a, const Tri& b) { return a.depth > b.depth; });
+			std::vector<DrawerMeshVertex> vertices;
+			std::vector<DrawerMeshVertex_P2_C4> shade;
+			vertices.reserve(tris.size() * 3);
+			for (const Tri& tri : tris)
+			{
+				for (int k = 0; k < 3; ++k)
+					vertices.push_back(tri.v[k]);
+				if (normals)
+					for (int k = 0; k < 3; ++k)
+						shade.push_back(tri.shade[k]);
+			}
+			if (!vertices.empty())
+			{
+				drawer.setBlendMode(BlendMode::ALPHA);
+				drawer.drawMesh(vertices, texture);
+				if (!shade.empty())
+					drawer.drawMesh(shade);
+			}
+		}
+
+		bool tryStartCartridge(const std::wstring& texturePath, const std::wstring& meshPath)
+		{
+			mPackageTexture.clearBitmap();
+			mStartCartridgeMesh = RSDKv4Model();
+			return FileHelper::loadTexture(mPackageTexture, texturePath, false) &&
+				mStartCartridgeMesh.load(meshPath);
+		}
+
+		DrawerTexture mBackgroundTexture;
+		DrawerTexture mCircleTexture;
+		DrawerTexture mIntroTexture;
+		DrawerTexture mPackageTexture;
+		DrawerTexture mSegaIDTexture;
+		RSDKv4BitmapFont mHeadingFont;
+		RSDKv4Model mBackgroundCircle1;
+		RSDKv4Model mBackgroundCircle2;
+		RSDKv4Model mBackgroundLines;
+		RSDKv4Model mStartCartridgeMesh;
+		RSDKv4Model mTimeAttackMesh;
+		RSDKv4Model mOptionsMesh;
+		float mTime = 0.0f;
+		float mFadeTimer = 0.0f;
+		float mCircle1Rotation = 0.0f;
+		float mCircle2Rotation = 0.0f;
+		float mLineFrame = 0.0f;
+		float mTimeAttackFrame = 0.0f;
+		float mButtonMovePos = 0.0f;
+		float mZ1 = -32.0f, mZ2 = -64.0f, mZLines = -128.0f;
+		float mButtonAngles[3] = {};
+	};
+	RSDKv4MainMenu& getRSDKv4MainMenu()
+	{
+		static RSDKv4MainMenu menu;
+		return menu;
+	}
+
 	RSDKv4TitleIntro& getRSDKv4TitleIntro()
 	{
 		static RSDKv4TitleIntro intro;
@@ -1011,6 +1441,10 @@ void GameApp::update(float timeElapsed)
 		const bool inputDown = InputManager::instance().anythingPressed();
 		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
 		mRSDKv4PrevInputDown = inputDown;
+		if (mRSDKv4MainMenuActive)
+		{
+			getRSDKv4MainMenu().update(dt);
+		}
 		RSDKv4TitleIntro& intro = getRSDKv4TitleIntro();
 		const bool finished = intro.update(dt, pressed);
 		if (intro.takeStopMusicRequest())
@@ -1018,8 +1452,26 @@ void GameApp::update(float timeElapsed)
 		if (finished)
 		{
 			mRSDKv4IntroActive = false;
+			mRSDKv4MainMenuActive = false;
 			intro.clear();
-			Game::instance().startIntoTitleScreen();
+			if (getRSDKv4MainMenu().initialize())
+			{
+				mRSDKv4MainMenuActive = true;
+				const std::string audioKeyName = "RSDKv4.MainMenu";
+				AudioCollection& audioCollection = AudioOut::instance().getAudioCollection();
+				if (audioCollection.registerExternalMusic(audioKeyName, L"RSDKv4/Data/Music/MainMenu.ogg",
+					AudioCollection::Package::ORIGINAL, true, 106596))
+				{
+					const uint64 audioKey = rmx::getMurmur2_64(audioKeyName);
+					AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+					AudioOut::instance().playAudioDirect(audioKey, AudioOut::SoundRegType::MUSIC, AudioOut::CONTEXT_MENU);
+				}
+			}
+			else
+			{
+				mRSDKv4MainMenuActive = false;
+				Game::instance().startIntoTitleScreen();
+			}
 		}
 	}
 #endif
@@ -1109,6 +1561,11 @@ void GameApp::render()
 	if (mRSDKv4IntroActive && nullptr != mGameView)
 	{
 		getRSDKv4TitleIntro().render(drawer, mGameView->getGameViewportRect());
+		drawer.performRendering();
+	}
+	if (mRSDKv4MainMenuActive && nullptr != mGameView)
+	{
+		getRSDKv4MainMenu().render(drawer, mGameView->getGameViewportRect());
 		drawer.performRendering();
 	}
 #endif
