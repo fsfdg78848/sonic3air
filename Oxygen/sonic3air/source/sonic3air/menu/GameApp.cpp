@@ -37,6 +37,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <sstream>
+#include <cstdlib>
 #include "oxygen/menu/imgui/ImGuiManager.h"
 #include "oxygen/menu/imgui/implementations/ImGuiFileBrowser.h"
 #include "oxygen/platform/PlatformFunctions.h"
@@ -171,12 +173,154 @@ namespace
 		}
 	};
 
+
+	class RSDKv4BitmapFont
+	{
+	public:
+		struct Glyph
+		{
+			int x = 0, y = 0, width = 0, height = 0;
+			int xOffset = 0, yOffset = 0, xAdvance = 0;
+		};
+
+		bool load(const std::wstring& basePath)
+		{
+			clear();
+			std::vector<uint8> data;
+			if (!FTX::FileSystem->readFile(basePath + L".fnt", data) || data.empty())
+				return false;
+
+			if (!FileHelper::loadTexture(mAtlas, basePath + L"@1x.png", false) &&
+				!FileHelper::loadTexture(mAtlas, basePath + L".png", false))
+			{
+				clear();
+				return false;
+			}
+
+			const std::string source(data.begin(), data.end());
+			std::istringstream input(source);
+			std::string line;
+			while (std::getline(input, line))
+			{
+				std::istringstream row(line);
+				std::string section;
+				row >> section;
+				if (section.empty())
+					continue;
+
+				std::unordered_map<std::string, int> values;
+				std::string token;
+				while (row >> token)
+				{
+					const size_t equal = token.find('=');
+					if (equal == std::string::npos || equal + 1 >= token.size())
+						continue;
+					char* end = nullptr;
+					const long value = std::strtol(token.c_str() + equal + 1, &end, 10);
+					if (end != token.c_str() + equal + 1)
+						values[token.substr(0, equal)] = (int)value;
+				}
+
+				if (section == "common")
+				{
+					mBase = mapFindOrDefault(values, std::string("base"), 0);
+					mLineHeight = mapFindOrDefault(values, std::string("lineHeight"), 0);
+				}
+				else if (section == "char")
+				{
+					const int id = mapFindOrDefault(values, std::string("id"), -1);
+					if (id < 0 || id > 0x10ffff)
+						continue;
+					Glyph glyph;
+					glyph.x = mapFindOrDefault(values, std::string("x"), 0);
+					glyph.y = mapFindOrDefault(values, std::string("y"), 0);
+					glyph.width = mapFindOrDefault(values, std::string("width"), 0);
+					glyph.height = mapFindOrDefault(values, std::string("height"), 0);
+					glyph.xOffset = mapFindOrDefault(values, std::string("xoffset"), 0);
+					glyph.yOffset = mapFindOrDefault(values, std::string("yoffset"), 0);
+					glyph.xAdvance = mapFindOrDefault(values, std::string("xadvance"), 0);
+					mGlyphs[id] = glyph;
+				}
+			}
+
+			if (mBase <= 0 || mLineHeight <= 0 || mGlyphs.empty())
+			{
+				clear();
+				return false;
+			}
+			return true;
+		}
+
+		void clear()
+		{
+			mAtlas.clearBitmap();
+			mGlyphs.clear();
+			mBase = 0;
+			mLineHeight = 0;
+		}
+
+		bool isLoaded() const
+		{
+			return mAtlas.isValid() && mBase > 0 && !mGlyphs.empty();
+		}
+
+		float getTextWidth(std::string_view text, float scale) const
+		{
+			float width = 0.0f;
+			for (unsigned char character : text)
+			{
+				const auto it = mGlyphs.find((uint32)character);
+				if (it != mGlyphs.end())
+					width += (float)it->second.xAdvance * scale;
+			}
+			return width;
+		}
+
+		void drawText(Drawer& drawer, const Vec2i& viewportPos, float viewportScaleX, float viewportScaleY,
+			std::string_view text, float anchorX, float baselineY, float scale, float alpha)
+		{
+			if (!isLoaded() || alpha <= 0.0f)
+				return;
+
+			float cursorX = anchorX - getTextWidth(text, scale) * 0.5f;
+			const float baseline = (float)mBase * scale + baselineY;
+			drawer.setBlendMode(BlendMode::ALPHA);
+			for (unsigned char character : text)
+			{
+				const auto it = mGlyphs.find((uint32)character);
+				if (it == mGlyphs.end())
+					continue;
+
+				const Glyph& glyph = it->second;
+				if (glyph.width > 0 && glyph.height > 0)
+				{
+					const float glyphX = cursorX + (float)glyph.xOffset * scale;
+					const float glyphTop = baseline - (float)glyph.yOffset * scale;
+					const float x = (float)viewportPos.x + (212.0f + glyphX) * viewportScaleX;
+					const float y = (float)viewportPos.y + (120.0f - glyphTop) * viewportScaleY;
+					const float width = (float)glyph.width * scale * viewportScaleX;
+					const float height = (float)glyph.height * scale * viewportScaleY;
+					drawer.drawRect(Rectf(x, y, width, height), mAtlas,
+						Recti(glyph.x, glyph.y, glyph.width, glyph.height), Color(1.0f, 1.0f, 1.0f, alpha));
+				}
+				cursorX += (float)glyph.xAdvance * scale;
+			}
+		}
+
+	private:
+		DrawerTexture mAtlas;
+		std::unordered_map<uint32, Glyph> mGlyphs;
+		int mBase = 0;
+		int mLineHeight = 0;
+	};
+
 	class RSDKv4TitleIntro
 	{
 	public:
 		bool initialize()
 		{
 			clear();
+			mHeadingFont.load(L"RSDKv4/Data/Game/Menu/Heading_EN");
 			if (!FileHelper::loadTexture(mIntroTexture, L"RSDKv4/Data/Game/Menu/Intro.png", false) ||
 				!FileHelper::loadTexture(mLogoTexture, L"RSDKv4/Data/Game/Menu/SonicLogo.png", false) ||
 				!mIntroMesh.load(L"RSDKv4/Data/Game/Models/Intro.bin"))
@@ -213,6 +357,8 @@ namespace
 			mSelectionDisabled = false;
 			mStopMusicRequested = false;
 			mTime = 0.0f;
+			mPromptBlinkTime = 0.0f;
+			mPromptBlinkTime = 0.0f;
 			return true;
 		}
 
@@ -221,6 +367,7 @@ namespace
 			mIntroTexture.clearBitmap();
 			mPackageTexture.clearBitmap();
 			mLogoTexture.clearBitmap();
+			mHeadingFont.clear();
 			mIntroMesh = RSDKv4Model();
 			mPackageMesh = RSDKv4Model();
 			mCartridgeMesh = RSDKv4Model();
@@ -369,6 +516,16 @@ namespace
 				if (mIntroOverlayAlpha < 0.0f && mSkipButtonAlpha < 256.0f)
 					mSkipButtonAlpha = std::min(256.0f, mSkipButtonAlpha + 480.0f * dt);
 			}
+			if (mPhase == Phase::TITLE)
+			{
+				mPromptBlinkTime += dt;
+				if (mPromptBlinkTime >= 1.0f)
+					mPromptBlinkTime -= 1.0f;
+			}
+			else
+			{
+				mPromptBlinkTime = 0.0f;
+			}
 			return false;
 		}
 
@@ -396,7 +553,7 @@ namespace
 			{
 				case Phase::ENTER_INTRO:
 				case Phase::INTRO:
-					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix());
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix()), false, false;
 					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
 					if (mPhase == Phase::ENTER_INTRO && mIntroOverlayAlpha > 0.0f)
 					{
@@ -409,14 +566,14 @@ namespace
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix());
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, 0.0f, 0.0f, 200.0f));
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, 0.0f, 0.0f, 200.0f)), true;
 					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
 					break;
 
 				case Phase::TITLE:
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f));
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f)), true;
 					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
 					if (mFadeRectAlpha > 0.0f)
 					{
@@ -428,7 +585,7 @@ namespace
 				case Phase::EXIT_TITLE:
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(1.0f, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f));
+						buildTransform(1.0f, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f)), true;
 					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
 					if (mIntroOverlayAlpha > 0.0f)
 					{
@@ -440,9 +597,9 @@ namespace
 				case Phase::EXIT:
 					drawExitBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(1.0f, mRotationY, 0.0f, 0.0f, mPackageX, mPackageY, 200.0f));
+						buildTransform(1.0f, mRotationY, 0.0f, 0.0f, mPackageX, mPackageY, 200.0f)), true;
 					drawModel(drawer, mCartridgeMesh, mPackageTexture, viewportPos, scaleX, scaleY, 0.0f,
-						buildTransform(1.0f, 0.0f, 0.0f, mRotationZ, 0.0f, mMatrixY, mMatrixZ));
+						buildTransform(1.0f, 0.0f, 0.0f, mRotationZ, 0.0f, mMatrixY, mMatrixZ)), true;
 					break;
 			}
 		}
@@ -536,6 +693,7 @@ namespace
 			mRectY = -48.0f;
 			mIntroFrame = (float)std::max<int>(0, (int)mIntroMesh.mFrameCount - 1);
 			mSelectionDisabled = true;
+			mPromptBlinkTime = 0.0f;
 		}
 
 		void drawPackageBackdrop(Drawer& drawer, const Vec2i& viewportPos, const Vec2i& viewportSize, float scaleY)
@@ -582,20 +740,12 @@ namespace
 			drawer.drawRect(Rectf(x, y, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
 				mLogoTexture, Recti(0, 0, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
 
-			if ((((int)(mTime * 2.0f)) & 1) == 0)
-			{
-				const Recti textRect(
-					(int)std::lround(viewportPos.x + 190.0f * scaleX),
-					(int)std::lround(viewportPos.y + 196.0f * scaleY),
-					(int)std::lround(140.0f * scaleX),
-					(int)std::lround(11.0f * scaleY));
-				drawer.printText(global::mOxyfontSmallNoOutline, textRect, "TOUCH TO START", 4,
-					Color(0.0f, 0.0f, 0.0f, alpha));
-			}
+			if (mPromptBlinkTime > 0.5f)
+				mHeadingFont.drawText(drawer, viewportPos, scaleX, scaleY, "TOUCH TO START", 64.0f, -96.0f, 0.15f, alpha);
 		}
 
 		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, const Vec2i& viewportPos,
-			float viewportScaleX, float viewportScaleY, float frame, const Matrix4& matrix)
+			float viewportScaleX, float viewportScaleY, float frame, const Matrix4& matrix, bool useNormalLighting)
 		{
 			if (model.mUVs.empty() || model.mIndices.empty() || !texture.isValid())
 				return;
@@ -604,7 +754,7 @@ namespace
 			const int frameA = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
 			const int frameB = std::min(frameA + 1, (int)model.mFrameCount - 1);
 			const float blend = std::min(std::max(frame - (float)frameA, 0.0f), 1.0f);
-			struct Projected { float x, y, z, u, v; };
+			struct Projected { float x, y, z, u, v, nx, ny, nz; };
 			std::vector<Projected> projected(vertexCount);
 
 			for (size_t i = 0; i < vertexCount; ++i)
@@ -628,14 +778,41 @@ namespace
 				const float rx = vx * matrix.m[0][0] + vy * matrix.m[1][0] + vz * matrix.m[2][0] + matrix.m[3][0];
 				const float ry = vx * matrix.m[0][1] + vy * matrix.m[1][1] + vz * matrix.m[2][1] + matrix.m[3][1];
 				const float rz = vx * matrix.m[0][2] + vy * matrix.m[1][2] + vz * matrix.m[2][2] + matrix.m[3][2];
+				float nx = (a.nx + (b.nx - a.nx) * blend) * matrix.m[0][0] +
+					(a.ny + (b.ny - a.ny) * blend) * matrix.m[1][0] +
+					(a.nz + (b.nz - a.nz) * blend) * matrix.m[2][0];
+				float ny = (a.nx + (b.nx - a.nx) * blend) * matrix.m[0][1] +
+					(a.ny + (b.ny - a.ny) * blend) * matrix.m[1][1] +
+					(a.nz + (b.nz - a.nz) * blend) * matrix.m[2][1];
+				float nz = (a.nx + (b.nx - a.nx) * blend) * matrix.m[0][2] +
+					(a.ny + (b.ny - a.ny) * blend) * matrix.m[1][2] +
+					(a.nz + (b.nz - a.nz) * blend) * matrix.m[2][2];
+				const float normalLength = std::sqrt(nx * nx + ny * ny + nz * nz);
+				if (normalLength > 0.0001f)
+				{
+					nx /= normalLength;
+					ny /= normalLength;
+					nz /= normalLength;
+				}
+				else
+				{
+					nx = 0.0f;
+					ny = 0.0f;
+					nz = 0.0f;
+				}
 				projected[i] = {
 					(float)viewportPos.x + (212.0f + 136.0f * rx / std::max(1.0f, rz)) * viewportScaleX,
 					(float)viewportPos.y + (120.0f - 160.0f * ry / std::max(1.0f, rz)) * viewportScaleY,
-					rz, model.mUVs[i].u, model.mUVs[i].v
+					rz, model.mUVs[i].u, model.mUVs[i].v, nx, ny, nz
 				};
 			}
 
-			struct Triangle { float depth; DrawerMeshVertex v[3]; };
+			struct Triangle
+			{
+				float depth;
+				DrawerMeshVertex v[3];
+				DrawerMeshVertex_P2_C4 shade[3];
+			};
 			std::vector<Triangle> triangles;
 			triangles.reserve(model.mIndices.size() / 3);
 			for (size_t i = 0; i + 2 < model.mIndices.size(); i += 3)
@@ -647,28 +824,62 @@ namespace
 					continue;
 				Triangle tri = {};
 				tri.depth = (a.z + b.z + c.z) / 3.0f;
-				tri.v[0] = { Vec2f(a.x, a.y), Vec2f(a.u, a.v) };
-				tri.v[1] = { Vec2f(b.x, b.y), Vec2f(b.u, b.v) };
-				tri.v[2] = { Vec2f(c.x, c.y), Vec2f(c.u, c.v) };
+				const Projected* source[3] = { &a, &b, &c };
+				for (int k = 0; k < 3; ++k)
+				{
+					const Projected& vertex = *source[k];
+					tri.v[k] = { Vec2f(vertex.x, vertex.y), Vec2f(vertex.u, vertex.v) };
+
+					float shadeAlpha = 0.0f;
+					if (useNormalLighting)
+					{
+						// RSDKv4 positions its point light at the camera origin.
+						float lx = -rx, ly = -ry, lz = -rz;
+						const float lightLength = std::sqrt(lx * lx + ly * ly + lz * lz);
+						if (lightLength > 0.0001f)
+						{
+							lx /= lightLength;
+							ly /= lightLength;
+							lz /= lightLength;
+						}
+						const float diffuse = std::max(0.0f, vertex.nx * lx + vertex.ny * ly + vertex.nz * lz);
+						const float brightness = 0.55f + 0.45f * diffuse;
+						shadeAlpha = (1.0f - brightness) * 0.65f;
+					}
+					tri.shade[k] = { Vec2f(vertex.x, vertex.y), Color(0.0f, 0.0f, 0.0f, shadeAlpha) };
+				}
 				triangles.push_back(tri);
 			}
 
 			std::sort(triangles.begin(), triangles.end(), [](const Triangle& a, const Triangle& b) { return a.depth > b.depth; });
 			std::vector<DrawerMeshVertex> vertices;
+			std::vector<DrawerMeshVertex_P2_C4> shadeVertices;
 			vertices.reserve(triangles.size() * 3);
+			if (useNormalLighting)
+				shadeVertices.reserve(triangles.size() * 3);
 			for (const Triangle& tri : triangles)
 			{
 				vertices.push_back(tri.v[0]);
 				vertices.push_back(tri.v[1]);
 				vertices.push_back(tri.v[2]);
+				if (useNormalLighting)
+				{
+					shadeVertices.push_back(tri.shade[0]);
+					shadeVertices.push_back(tri.shade[1]);
+					shadeVertices.push_back(tri.shade[2]);
+				}
 			}
 			if (!vertices.empty())
 			{
 				drawer.setBlendMode(BlendMode::ALPHA);
 				drawer.drawMesh(vertices, texture);
+				if (!shadeVertices.empty())
+					drawer.drawMesh(shadeVertices);
 			}
 		}
 
+		RSDKv4BitmapFont mHeadingFont;
+		float mPromptBlinkTime = 0.0f;
 		DrawerTexture mIntroTexture;
 		DrawerTexture mPackageTexture;
 		DrawerTexture mLogoTexture;
