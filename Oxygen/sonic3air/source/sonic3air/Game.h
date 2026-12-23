@@ -168,6 +168,7 @@ private:
 		uint16 mStuckFrames = 0;
 		uint16 mJumpCooldown = 0;
 		uint8 mJumpFrames = 0;
+		uint16 mAbilityCooldown = 0;
 		int32 mLastX = 0;
 		bool mHasLastPosition = false;
 	};
