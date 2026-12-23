@@ -91,6 +91,7 @@ private:
 
 #if defined(PLATFORM_ANDROID)
 	bool mRSDKv4IntroActive = false;
+	bool mRSDKv4MainMenuActive = false;
 	float mRSDKv4IntroInputLock = 0.0f;
 	bool mRSDKv4PrevInputDown = false;
 #endif
