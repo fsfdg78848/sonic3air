@@ -19,6 +19,7 @@
 #include <lemon/program/function/FunctionWrapper.h>
 #include <lemon/program/Module.h>
 #include <lemon/program/ModuleBindingsBuilder.h>
+#include <cstring>
 
 
 namespace s3air
