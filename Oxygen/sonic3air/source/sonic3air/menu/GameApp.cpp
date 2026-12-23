@@ -185,22 +185,33 @@ namespace
 				return false;
 			}
 
-			if (!tryPackage(L"RSDKv4/Data/Game/Models/Package_US.png", L"RSDKv4/Data/Game/Models/Box.bin") &&
-				!tryPackage(L"RSDKv4/Data/Game/Models/Package_EU.png", L"RSDKv4/Data/Game/Models/Box.bin") &&
-				!tryPackage(L"RSDKv4/Data/Game/Models/Package_JP.png", L"RSDKv4/Data/Game/Models/JPBox.bin"))
+			if (!tryPackage(L"RSDKv4/Data/Game/Models/Package_US.png", L"RSDKv4/Data/Game/Models/Box.bin", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
+				!tryPackage(L"RSDKv4/Data/Game/Models/Package_EU.png", L"RSDKv4/Data/Game/Models/Box.bin", L"RSDKv4/Data/Game/Models/Cartridge.bin") &&
+				!tryPackage(L"RSDKv4/Data/Game/Models/Package_JP.png", L"RSDKv4/Data/Game/Models/JPBox.bin", L"RSDKv4/Data/Game/Models/JPCartridge.bin"))
 			{
 				clear();
 				return false;
 			}
 
-			mPhase = Phase::INTRO;
+			mPhase = Phase::ENTER_INTRO;
 			mIntroFrame = 0.0f;
+			mBoxFrame = 16.0f;
 			mPackageScale = 0.0f;
 			mPackageX = 0.0f;
+			mPackageY = 0.0f;
 			mLogoAlpha = 0.0f;
+			mSkipButtonAlpha = 0.0f;
+			mFadeRectAlpha = 0.0f;
 			mRectY = 160.0f;
 			mIntroOverlayAlpha = 320.0f;
 			mRotationY = 0.0f;
+			mRotationZ = -1.57079632679f;
+			mMatrixY = 0.0f;
+			mMatrixZ = 200.0f;
+			mYVelocity = 0.0f;
+			mRectYVelocity = 0.0f;
+			mSelectionDisabled = false;
+			mStopMusicRequested = false;
 			mTime = 0.0f;
 			return true;
 		}
@@ -212,56 +223,160 @@ namespace
 			mLogoTexture.clearBitmap();
 			mIntroMesh = RSDKv4Model();
 			mPackageMesh = RSDKv4Model();
-			mPhase = Phase::INTRO;
+			mCartridgeMesh = RSDKv4Model();
+			mPhase = Phase::ENTER_INTRO;
 			mIntroFrame = 0.0f;
+			mBoxFrame = 16.0f;
 			mPackageScale = 0.0f;
 			mPackageX = 0.0f;
+			mPackageY = 0.0f;
 			mLogoAlpha = 0.0f;
+			mSkipButtonAlpha = 0.0f;
+			mFadeRectAlpha = 0.0f;
 			mRectY = 160.0f;
 			mIntroOverlayAlpha = 320.0f;
 			mRotationY = 0.0f;
+			mRotationZ = -1.57079632679f;
+			mMatrixY = 0.0f;
+			mMatrixZ = 200.0f;
+			mYVelocity = 0.0f;
+			mRectYVelocity = 0.0f;
+			mSelectionDisabled = false;
+			mStopMusicRequested = false;
 			mTime = 0.0f;
 		}
 
 		bool update(float dt, bool pressed)
 		{
 			dt = std::min(std::max(dt, 0.0f), 0.05f);
+			if (dt <= 0.0f)
+				return false;
+
 			mTime += dt;
-			if (mPhase == Phase::INTRO)
+			switch (mPhase)
 			{
-				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
-				mIntroOverlayAlpha -= 300.0f * dt;
-				if (mIntroFrame > 26.0f)
-					mPhase = Phase::PACKAGE;
-				if (pressed)
-					jumpToTitle();
-			}
-			else if (mPhase == Phase::PACKAGE)
-			{
-				mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
-				mPackageScale = std::min(1.0f, mPackageScale + dt * 0.75f);
-				mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
-				mRotationY += dt;
-				if (mIntroFrame >= (float)(mIntroMesh.mFrameCount - 1) && mPackageScale >= 1.0f)
+				case Phase::ENTER_INTRO:
+					advanceIntro(dt);
+					mIntroOverlayAlpha -= 300.0f * dt;
+					if (mIntroOverlayAlpha < -320.0f)
+						mPhase = Phase::INTRO;
+					if (pressed)
+						jumpToTitle();
+					break;
+
+				case Phase::INTRO:
+					advanceIntro(dt);
+					if (mIntroFrame > 26.0f)
+						mPhase = Phase::ENTER_PACKAGE;
+					if (pressed)
+						jumpToTitle();
+					break;
+
+				case Phase::ENTER_PACKAGE:
+					advanceIntro(dt);
+					mRectY = std::max(-48.0f, mRectY - 300.0f * dt);
+					mPackageScale = std::min(1.0f, mPackageScale + 0.75f * dt);
+					mRotationY += dt;
+					if (mPackageScale >= 1.0f)
+					{
+						mPhase = Phase::TITLE;
+						mPackageX = 0.0f;
+					}
+					if (pressed)
+						jumpToTitle();
+					break;
+
+				case Phase::TITLE:
+					mRotationY += dt;
+					if (mRotationY > 1.57079632679f)
+						mRotationY -= 1.57079632679f;
+
+					if (mPackageX <= -96.0f)
+					{
+						if (mLogoAlpha < 256.0f)
+							mLogoAlpha = std::min(256.0f, mLogoAlpha + 480.0f * dt);
+						if (pressed && !mSelectionDisabled && mLogoAlpha >= 256.0f)
+						{
+							mPhase = Phase::EXIT_TITLE;
+							mIntroOverlayAlpha = 0.0f;
+							mStopMusicRequested = true;
+						}
+						else if (!pressed)
+						{
+							mSelectionDisabled = false;
+						}
+					}
+					else
+					{
+						const float divisor = std::max(1.0f, dt * 60.0f * 16.0f);
+						mPackageX += (-97.0f - mPackageX) / divisor;
+					}
+
+					if (mSkipButtonAlpha > 0.0f)
+						mSkipButtonAlpha = std::max(0.0f, mSkipButtonAlpha - 480.0f * dt);
+					if (mFadeRectAlpha > 0.0f)
+						mFadeRectAlpha = std::max(0.0f, mFadeRectAlpha - 1920.0f * dt);
+					break;
+
+				case Phase::EXIT_TITLE:
 				{
-					mPhase = Phase::TITLE;
-					mPackageX = 0.0f;
+					const float speed = std::max(0.05f, 60.0f * dt * 1.125f);
+					mPackageX /= speed;
+					mRotationY /= speed;
+					mLogoAlpha = std::max(0.0f, mLogoAlpha - 480.0f * dt);
+					mIntroOverlayAlpha += dt;
+					if (mIntroOverlayAlpha > 1.0f)
+					{
+						mPhase = Phase::EXIT;
+						mBoxFrame = 16.0f;
+						mRectYVelocity = 4.0f;
+						mYVelocity = 0.0f;
+						mPackageY = 0.0f;
+						mMatrixY = 0.0f;
+						mMatrixZ = 200.0f;
+						mRotationZ = -1.57079632679f;
+					}
+					break;
 				}
-				if (pressed)
-					jumpToTitle();
+
+				case Phase::EXIT:
+				{
+					mBoxFrame = std::max(4.0f, mBoxFrame - 16.0f * dt);
+					const float speed1 = 60.0f * dt;
+					const float speed2 = 0.125f * speed1;
+					mRectYVelocity = (mRectYVelocity - speed2) - speed2;
+					mRectY += speed1 * (mRectYVelocity - speed2);
+
+					if (mBoxFrame <= 7.0f)
+					{
+						if (mRotationY < 1.0f)
+							mRotationY += dt;
+						mYVelocity = (mYVelocity - speed2) - speed2;
+						mPackageY += speed1 * (mYVelocity - speed2);
+						const float safeSpeed = std::max(0.01f, speed1);
+						mMatrixY += (16.0f - mMatrixY) / (safeSpeed * 16.0f);
+						mMatrixZ += (152.0f - mMatrixZ) / (safeSpeed * 16.0f);
+						mRotationZ += (0.0f - mRotationZ) / (safeSpeed * 22.0f);
+					}
+					if (mPackageY < -360.0f)
+						return true;
+					break;
+				}
 			}
-			else
+
+			if (mPhase == Phase::ENTER_INTRO || mPhase == Phase::INTRO || mPhase == Phase::ENTER_PACKAGE)
 			{
-				mPackageX += (-97.0f - mPackageX) / std::max(1.0f, dt * 60.0f * 16.0f);
-				mRotationY += dt;
-				if (mRotationY > 1.57079632679f)
-					mRotationY -= 1.57079632679f;
-				if (mPackageX <= -96.0f)
-					mLogoAlpha = std::min(256.0f, mLogoAlpha + dt * 480.0f);
-				if (pressed && mLogoAlpha >= 256.0f)
-					return true;
+				if (mIntroOverlayAlpha < 0.0f && mSkipButtonAlpha < 256.0f)
+					mSkipButtonAlpha = std::min(256.0f, mSkipButtonAlpha + 480.0f * dt);
 			}
 			return false;
+		}
+
+		bool takeStopMusicRequest()
+		{
+			const bool requested = mStopMusicRequested;
+			mStopMusicRequested = false;
+			return requested;
 		}
 
 		void render(Drawer& drawer, const Recti& viewport)
@@ -271,72 +386,142 @@ namespace
 			if (viewportSize.x <= 0 || viewportSize.y <= 0)
 				return;
 
-			// RSDKv4 uses a 424x240 logical screen. GameApp's Drawer is in
-			// window coordinates, so map every RSDK element into GameView's viewport.
 			const float scaleX = (float)viewportSize.x / 424.0f;
 			const float scaleY = (float)viewportSize.y / 240.0f;
 			const Rectf fullViewport((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, (float)viewportSize.y);
-
 			drawer.setBlendMode(BlendMode::OPAQUE);
 			drawer.drawRect(fullViewport, Color::WHITE);
-			if (mPhase == Phase::INTRO)
+
+			switch (mPhase)
 			{
-				drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-				drawSkipButton(drawer, viewportPos, scaleX, scaleY);
-				if (mIntroOverlayAlpha > 0.0f)
-				{
-					drawer.setBlendMode(BlendMode::ALPHA);
-					drawer.drawRect(fullViewport, Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
-				}
-			}
-			else
-			{
-				const float blueHeight = std::min((float)viewportSize.y, std::max(0.0f, (136.0f - mRectY) * scaleY));
-				const float blackBarY = (120.0f - mRectY) * scaleY;
-				if (blueHeight > 0.0f)
-					drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, blueHeight),
-						Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
-				if (blackBarY >= 0.0f && blackBarY < (float)viewportSize.y)
-					drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y + blackBarY, (float)viewportSize.x, 16.0f * scaleY), Color::BLACK);
-				if (mPhase == Phase::PACKAGE)
-				{
-					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-					drawSkipButton(drawer, viewportPos, scaleX, scaleY);
-				}
-				drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, packageFrame(), mPackageScale, mRotationY,
-					(mPhase == Phase::PACKAGE) ? 0.0f : mPackageX, 0.0f, 200.0f);
-				if (mPhase == Phase::TITLE && mLogoAlpha > 0.0f)
-				{
-					drawLogo(drawer, viewportPos, scaleX, scaleY, mLogoAlpha / 256.0f);
-					drawer.setBlendMode(BlendMode::ALPHA);
-					if ((((int)(mTime * 2.0f)) & 1) == 0)
+				case Phase::ENTER_INTRO:
+				case Phase::INTRO:
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix());
+					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
+					if (mPhase == Phase::ENTER_INTRO && mIntroOverlayAlpha > 0.0f)
 					{
-						const Recti textRect(
-							(int)std::lround(viewportPos.x + 190.0f * scaleX),
-							(int)std::lround(viewportPos.y + 196.0f * scaleY),
-							(int)std::lround(140.0f * scaleX),
-							(int)std::lround(11.0f * scaleY));
-						drawer.printText(global::mOxyfontSmallNoOutline, textRect, "TOUCH TO START", 4,
-							Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mLogoAlpha / 256.0f)));
+						drawer.setBlendMode(BlendMode::ALPHA);
+						drawer.drawRect(fullViewport, Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
 					}
-				}
+					break;
+
+				case Phase::ENTER_PACKAGE:
+					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix());
+					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, 0.0f, 0.0f, 200.0f));
+					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
+					break;
+
+				case Phase::TITLE:
+					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
+					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f));
+					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
+					if (mFadeRectAlpha > 0.0f)
+					{
+						drawer.setBlendMode(BlendMode::ALPHA);
+						drawer.drawRect(fullViewport, Color(1.0f, 1.0f, 1.0f, mFadeRectAlpha / 256.0f));
+					}
+					break;
+
+				case Phase::EXIT_TITLE:
+					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
+					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
+						buildTransform(1.0f, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f));
+					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
+					if (mIntroOverlayAlpha > 0.0f)
+					{
+						drawer.setBlendMode(BlendMode::ALPHA);
+						drawer.drawRect(fullViewport, Color(1.0f, 1.0f, 1.0f, std::min(1.0f, mIntroOverlayAlpha)));
+					}
+					break;
+
+				case Phase::EXIT:
+					drawExitBackdrop(drawer, viewportPos, viewportSize, scaleY);
+					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
+						buildTransform(1.0f, mRotationY, 0.0f, 0.0f, mPackageX, mPackageY, 200.0f));
+					drawModel(drawer, mCartridgeMesh, mPackageTexture, viewportPos, scaleX, scaleY, 0.0f,
+						buildTransform(1.0f, 0.0f, 0.0f, mRotationZ, 0.0f, mMatrixY, mMatrixZ));
+					break;
 			}
 		}
 
 	private:
-		enum class Phase { INTRO, PACKAGE, TITLE };
+		enum class Phase { ENTER_INTRO, INTRO, ENTER_PACKAGE, TITLE, EXIT_TITLE, EXIT };
 
-		bool tryPackage(const std::wstring& texturePath, const std::wstring& meshPath)
+		struct Matrix4
+		{
+			float m[4][4] = {};
+		};
+
+		static Matrix4 identityMatrix()
+		{
+			Matrix4 result;
+			for (int i = 0; i < 4; ++i)
+				result.m[i][i] = 1.0f;
+			return result;
+		}
+
+		static Matrix4 multiply(const Matrix4& a, const Matrix4& b)
+		{
+			Matrix4 result;
+			for (int y = 0; y < 4; ++y)
+				for (int x = 0; x < 4; ++x)
+					for (int k = 0; k < 4; ++k)
+						result.m[y][x] += a.m[y][k] * b.m[k][x];
+			return result;
+		}
+
+		static Matrix4 buildTransform(float scale, float rotationX, float rotationY, float rotationZ,
+			float translateX, float translateY, float translateZ)
+		{
+			const float sx = std::sin(rotationX), cx = std::cos(rotationX);
+			const float sy = std::sin(rotationY), cy = std::cos(rotationY);
+			const float sz = std::sin(rotationZ), cz = std::cos(rotationZ);
+			Matrix4 scaleMatrix = identityMatrix();
+			scaleMatrix.m[0][0] = scale;
+			scaleMatrix.m[1][1] = scale;
+			scaleMatrix.m[2][2] = scale;
+
+			Matrix4 rotateMatrix = identityMatrix();
+			rotateMatrix.m[0][0] = (cz * cy) + (sz * (sy * sx));
+			rotateMatrix.m[0][1] = (sz * cy) - (cz * (sy * sx));
+			rotateMatrix.m[0][2] = sy * cx;
+			rotateMatrix.m[1][0] = sz * -cx;
+			rotateMatrix.m[1][1] = cz * cx;
+			rotateMatrix.m[1][2] = sx;
+			rotateMatrix.m[2][0] = (sz * (cy * sx)) - (cz * sy);
+			rotateMatrix.m[2][1] = (sz * -sy) - (cz * (cy * sx));
+			rotateMatrix.m[2][2] = cy * cx;
+
+			Matrix4 translateMatrix = identityMatrix();
+			translateMatrix.m[3][0] = translateX;
+			translateMatrix.m[3][1] = translateY;
+			translateMatrix.m[3][2] = translateZ;
+			return multiply(multiply(scaleMatrix, rotateMatrix), translateMatrix);
+		}
+
+		bool tryPackage(const std::wstring& texturePath, const std::wstring& meshPath, const std::wstring& cartridgePath)
 		{
 			mPackageTexture.clearBitmap();
+			mPackageMesh = RSDKv4Model();
+			mCartridgeMesh = RSDKv4Model();
 			if (!FileHelper::loadTexture(mPackageTexture, texturePath, false))
 				return false;
-			if (!mPackageMesh.load(meshPath))
+			if (!mPackageMesh.load(meshPath) || !mCartridgeMesh.load(cartridgePath))
 			{
 				mPackageTexture.clearBitmap();
+				mPackageMesh = RSDKv4Model();
+				mCartridgeMesh = RSDKv4Model();
 				return false;
 			}
 			return true;
+		}
+
+		void advanceIntro(float dt)
+		{
+			mIntroFrame = std::min(mIntroFrame + dt * 6.0f, (float)(mIntroMesh.mFrameCount - 1));
 		}
 
 		void jumpToTitle()
@@ -344,39 +529,73 @@ namespace
 			mPhase = Phase::TITLE;
 			mPackageScale = 1.0f;
 			mPackageX = -96.0f;
+			mPackageY = 0.0f;
 			mLogoAlpha = 256.0f;
+			mSkipButtonAlpha = 0.0f;
+			mFadeRectAlpha = 256.0f;
 			mRectY = -48.0f;
 			mIntroFrame = (float)std::max<int>(0, (int)mIntroMesh.mFrameCount - 1);
+			mSelectionDisabled = true;
 		}
 
-		float packageFrame() const
+		void drawPackageBackdrop(Drawer& drawer, const Vec2i& viewportPos, const Vec2i& viewportSize, float scaleY)
 		{
-			return (mPackageMesh.mFrameCount > 16) ? 16.0f : 0.0f;
+			const float blueHeight = std::min((float)viewportSize.y, std::max(0.0f, (136.0f - mRectY) * scaleY));
+			const float blackBarY = (120.0f - mRectY) * scaleY;
+			if (blueHeight > 0.0f)
+				drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, blueHeight),
+					Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+			if (blackBarY >= 0.0f && blackBarY < (float)viewportSize.y)
+				drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y + blackBarY, (float)viewportSize.x, 16.0f * scaleY), Color::BLACK);
 		}
 
-		void drawSkipButton(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY)
+		void drawExitBackdrop(Drawer& drawer, const Vec2i& viewportPos, const Vec2i& viewportSize, float scaleY)
 		{
-			// RSDKv4: RenderImage(SCREEN_CENTERX_F - 32, 104, 160, 0.25, 0.25,
-			// 32, 32, 64, 64, 704, 544, ...).
+			const float blueHeight = std::min((float)viewportSize.y, std::max(0.0f, (120.0f - mRectY) * scaleY));
+			const float blackBarY = (120.0f - mRectY) * scaleY;
+			if (blueHeight > 0.0f)
+				drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, blueHeight),
+					Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+			if (blackBarY >= 0.0f && blackBarY < (float)viewportSize.y)
+				drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y + blackBarY, (float)viewportSize.x, 16.0f * scaleY), Color::BLACK);
+		}
+
+		void drawSkipButton(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY, float alpha)
+		{
+			if (alpha <= 0.0f || !mIntroTexture.isValid())
+				return;
 			const float x = (float)viewportPos.x + (212.0f - 32.0f - 8.0f + 212.0f) * scaleX;
 			const float y = (float)viewportPos.y + (120.0f - (104.0f + 8.0f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
 			drawer.drawRect(Rectf(x, y, 16.0f * scaleX, 16.0f * scaleY), mIntroTexture,
-				Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
+				Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, std::min(1.0f, alpha)));
 		}
 
-		void drawLogo(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY, float alpha)
+		void drawTitleLogo(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY)
 		{
-			// RSDKv4 RenderImage(64,32,160,0.3,0.3,256,128,512,256,0,0,...).
+			if (mLogoAlpha <= 0.0f || !mLogoTexture.isValid())
+				return;
+			const float alpha = std::min(1.0f, mLogoAlpha / 256.0f);
 			const float x = (float)viewportPos.x + (64.0f - 256.0f * 0.3f + 212.0f) * scaleX;
 			const float y = (float)viewportPos.y + (120.0f - (32.0f + 128.0f * 0.3f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
 			drawer.drawRect(Rectf(x, y, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
 				mLogoTexture, Recti(0, 0, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
+
+			if ((((int)(mTime * 2.0f)) & 1) == 0)
+			{
+				const Recti textRect(
+					(int)std::lround(viewportPos.x + 190.0f * scaleX),
+					(int)std::lround(viewportPos.y + 196.0f * scaleY),
+					(int)std::lround(140.0f * scaleX),
+					(int)std::lround(11.0f * scaleY));
+				drawer.printText(global::mOxyfontSmallNoOutline, textRect, "TOUCH TO START", 4,
+					Color(0.0f, 0.0f, 0.0f, alpha));
+			}
 		}
 
 		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, const Vec2i& viewportPos,
-			float viewportScaleX, float viewportScaleY, float frame, float scale, float rotationY, float translateX, float translateY, float translateZ)
+			float viewportScaleX, float viewportScaleY, float frame, const Matrix4& matrix)
 		{
 			if (model.mUVs.empty() || model.mIndices.empty() || !texture.isValid())
 				return;
@@ -385,8 +604,6 @@ namespace
 			const int frameA = std::min(std::max((int)frame, 0), (int)model.mFrameCount - 1);
 			const int frameB = std::min(frameA + 1, (int)model.mFrameCount - 1);
 			const float blend = std::min(std::max(frame - (float)frameA, 0.0f), 1.0f);
-			const float cs = std::cos(rotationY);
-			const float sn = std::sin(rotationY);
 			struct Projected { float x, y, z, u, v; };
 			std::vector<Projected> projected(vertexCount);
 
@@ -405,12 +622,12 @@ namespace
 					b = a;
 				}
 
-				const float vx = (a.x + (b.x - a.x) * blend) * scale;
-				const float vy = (a.y + (b.y - a.y) * blend) * scale;
-				const float vz = (a.z + (b.z - a.z) * blend) * scale;
-				const float rx = vx * cs - vz * sn + translateX;
-				const float rz = vx * sn + vz * cs + translateZ;
-				const float ry = vy + translateY;
+				const float vx = a.x + (b.x - a.x) * blend;
+				const float vy = a.y + (b.y - a.y) * blend;
+				const float vz = a.z + (b.z - a.z) * blend;
+				const float rx = vx * matrix.m[0][0] + vy * matrix.m[1][0] + vz * matrix.m[2][0] + matrix.m[3][0];
+				const float ry = vx * matrix.m[0][1] + vy * matrix.m[1][1] + vz * matrix.m[2][1] + matrix.m[3][1];
+				const float rz = vx * matrix.m[0][2] + vy * matrix.m[1][2] + vz * matrix.m[2][2] + matrix.m[3][2];
 				projected[i] = {
 					(float)viewportPos.x + (212.0f + 136.0f * rx / std::max(1.0f, rz)) * viewportScaleX,
 					(float)viewportPos.y + (120.0f - 160.0f * ry / std::max(1.0f, rz)) * viewportScaleY,
@@ -457,17 +674,28 @@ namespace
 		DrawerTexture mLogoTexture;
 		RSDKv4Model mIntroMesh;
 		RSDKv4Model mPackageMesh;
-		Phase mPhase = Phase::INTRO;
+		RSDKv4Model mCartridgeMesh;
+		Phase mPhase = Phase::ENTER_INTRO;
 		float mIntroFrame = 0.0f;
+		float mBoxFrame = 16.0f;
 		float mPackageScale = 0.0f;
 		float mPackageX = 0.0f;
+		float mPackageY = 0.0f;
 		float mLogoAlpha = 0.0f;
+		float mSkipButtonAlpha = 0.0f;
+		float mFadeRectAlpha = 0.0f;
 		float mRectY = 160.0f;
 		float mIntroOverlayAlpha = 320.0f;
 		float mRotationY = 0.0f;
+		float mRotationZ = -1.57079632679f;
+		float mMatrixY = 0.0f;
+		float mMatrixZ = 200.0f;
+		float mYVelocity = 0.0f;
+		float mRectYVelocity = 0.0f;
+		bool mSelectionDisabled = false;
+		bool mStopMusicRequested = false;
 		float mTime = 0.0f;
 	};
-
 	RSDKv4TitleIntro& getRSDKv4TitleIntro()
 	{
 		static RSDKv4TitleIntro intro;
@@ -572,11 +800,14 @@ void GameApp::update(float timeElapsed)
 		const bool inputDown = InputManager::instance().anythingPressed();
 		const bool pressed = (mRSDKv4IntroInputLock <= 0.0f) && inputDown && !mRSDKv4PrevInputDown;
 		mRSDKv4PrevInputDown = inputDown;
-		if (getRSDKv4TitleIntro().update(dt, pressed))
-		{
+		RSDKv4TitleIntro& intro = getRSDKv4TitleIntro();
+		const bool finished = intro.update(dt, pressed);
+		if (intro.takeStopMusicRequest())
 			AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+		if (finished)
+		{
 			mRSDKv4IntroActive = false;
-			getRSDKv4TitleIntro().clear();
+			intro.clear();
 			Game::instance().startIntoTitleScreen();
 		}
 	}
