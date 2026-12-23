@@ -1028,7 +1028,7 @@ namespace
 					mTimeAttackFrame = std::fmod(mTimeAttackFrame, (float)mTimeAttackMesh.mFrameCount);
 			}
 
-			for (int i = 0; i < 3; ++i)
+			for (int i = 0; i < mButtonCount; ++i)
 			{
 				mButtonAngles[i] -= dt;
 				if (mButtonAngles[i] < -1.57079632679f)
