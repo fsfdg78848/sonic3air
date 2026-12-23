@@ -90,7 +90,108 @@ public:
 	void onGameRecordingHeaderSave(std::vector<uint8>& buffer);
 
 private:
-	void checkActiveModsUsedFeatures();
+/*
+*	Part of the Oxygen Engine / Sonic 3 A.I.R. software distribution.
+*	Copyright (C) 2017-2026 by Eukaryot
+*
+*	Published under the GNU GPLv3 open source software license, see license.txt
+*	or https://www.gnu.org/licenses/gpl-3.0.en.html
+*/
+
+#pragma once
+
+#include "sonic3air/audio/RemasteredMusicDownload.h"
+#include "sonic3air/client/GameClient.h"
+#include "sonic3air/data/PlayerProgress.h"
+#include "sonic3air/data/PlayerRecorder.h"
+#include "sonic3air/helper/BlueSpheresRendering.h"
+#include "sonic3air/resources/DynamicSprites.h"
+
+#include "oxygen/resources/ResourcesCache.h"
+
+namespace lemon
+{
+	class Module;
+}
+
+
+class Game : public SingleInstance<Game>
+{
+public:
+	enum class Mode
+	{
+		UNDEFINED = 0,	// Undefined mode is used in debugging
+		TITLE_SCREEN,	// SEGA logo, intro, title screen
+		NORMAL_GAME,	// Normal game (started from the menu)
+		ACT_SELECT,		// Act Select mode
+		TIME_ATTACK,	// Time Attack mode
+		COMPETITION,	// Competition mode
+		BLUE_SPHERE,	// Blue Sphere game mode
+		MAIN_MENU_BG	// Main menu background
+	};
+
+public:
+	Game();
+
+	void startup(EmulatorInterface& emulatorInterface);
+	void shutdown();
+	void update(float timeElapsed);
+
+	void registerScriptBindings(lemon::Module& module);
+
+	uint32 getSetting(uint32 settingId, bool ignoreGameMode) const;
+	void setSetting(uint32 settingId, uint32 value);
+
+	void checkForUnlockedSecrets(bool saveIfAnyUnlocked);
+	void unlockSecret(uint32 secretId);
+
+	void startIntoTitleScreen();
+	void startIntoDataSelect();
+	void startIntoActSelect();
+	void startIntoLevel(Mode mode, uint32 submode, uint16 zoneAndAct, uint8 characters);
+	void restartLevel();
+	void restartAtCheckpoint();
+	void restartTimeAttack(bool skipFadeout);
+	void startIntoCompetitionMode();
+	void startIntoBlueSphere();
+	void startIntoLevelSelect();
+	void startIntoMainMenuBG();
+
+	void onPreUpdateFrame();
+	void onPostUpdateFrame();
+	void onUpdateControls();
+
+	void updateSpecialInput(float timeElapsed);
+
+	inline bool isInNormalGameMode() const	{ return mMode == Mode::NORMAL_GAME; }
+	inline bool isInTimeAttackMode() const	{ return mMode == Mode::TIME_ATTACK; }
+	inline bool isInMainMenuMode() const	{ return mMode == Mode::MAIN_MENU_BG; }
+	inline void resetCurrentMode()			{ mMode = Mode::UNDEFINED; }
+
+	inline PlayerRecorder& getPlayerRecorder()	{ return mPlayerRecorder; }
+
+	RemasteredMusicDownload& getRemasteredMusicDownload()  { return mRemasteredMusicDownload; }
+
+	void onActiveModsChanged();
+
+	bool shouldPauseOnFocusLoss() const;
+
+	void fillDebugVisualization(Bitmap& bitmap, int& mode);
+
+	void onGameRecordingHeaderLoaded(const std::string& buildString, const std::vector<uint8>& buffer);
+	void onGameRecordingHeaderSave(std::vector<uint8>& buffer);
+
+private:
+
+	void updatePlayerAI();
+
+	// LemonScript AI controller API. Player indices are zero-based; Player 2 (index 1) is currently supported.
+	bool AI_enablePlayer(uint8 playerIndex, uint8 difficulty);
+	bool AI_disablePlayer(uint8 playerIndex);
+	bool AI_setDifficulty(uint8 playerIndex, uint8 difficulty);
+	bool AI_isEnabled(uint8 playerIndex) const;
+	uint8 AI_getDifficulty(uint8 playerIndex) const;
+
 
 	void startIntoGameInternal();
 
@@ -150,6 +251,20 @@ private:
 	bool mRestartTriggered = false;
 	bool mRestartingTimeAttack = false;
 	bool mAllowRestartInGamePause = false;
+
+
+	struct PlayerAIState
+	{
+		bool mEnabled = false;
+		uint8 mDifficulty = 1;	// 0 = Easy, 1 = Store, 2 = Better
+		uint16 mStuckFrames = 0;
+		uint16 mJumpCooldown = 0;
+		uint8 mJumpFrames = 0;
+		int32 mLastX = 0;
+		bool mHasLastPosition = false;
+	};
+
+	PlayerAIState mPlayer2AI;
 
 	uint32 mSkippableCutsceneFrames = 0;	// If > 0, a skippable cutscene is active
 	bool mButtonYPressedDuringSkippableCutscene = false;
