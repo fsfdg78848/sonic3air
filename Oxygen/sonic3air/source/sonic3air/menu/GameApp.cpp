@@ -264,40 +264,61 @@ namespace
 			return false;
 		}
 
-		void render(Drawer& drawer)
+		void render(Drawer& drawer, const Recti& viewport)
 		{
+			const Vec2i viewportPos = viewport.getPos();
+			const Vec2i viewportSize = viewport.getSize();
+			if (viewportSize.x <= 0 || viewportSize.y <= 0)
+				return;
+
+			// RSDKv4 uses a 424x240 logical screen. GameApp's Drawer is in
+			// window coordinates, so map every RSDK element into GameView's viewport.
+			const float scaleX = (float)viewportSize.x / 424.0f;
+			const float scaleY = (float)viewportSize.y / 240.0f;
+			const Rectf fullViewport((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, (float)viewportSize.y);
+
 			drawer.setBlendMode(BlendMode::OPAQUE);
-			drawer.drawRect(Recti(0, 0, 400, 224), Color::WHITE);
+			drawer.drawRect(fullViewport, Color::WHITE);
 			if (mPhase == Phase::INTRO)
 			{
-				drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-				drawSkipButton(drawer);
+				drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+				drawSkipButton(drawer, viewportPos, scaleX, scaleY);
 				if (mIntroOverlayAlpha > 0.0f)
-					drawer.drawRect(Recti(0, 0, 400, 224), Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
+				{
+					drawer.setBlendMode(BlendMode::ALPHA);
+					drawer.drawRect(fullViewport, Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mIntroOverlayAlpha / 255.0f)));
+				}
 			}
 			else
 			{
-				const float scaleY = 224.0f / 240.0f;
-				const float blueHeight = std::min(224.0f, std::max(0.0f, (136.0f - mRectY) * scaleY));
+				const float blueHeight = std::min((float)viewportSize.y, std::max(0.0f, (136.0f - mRectY) * scaleY));
 				const float blackBarY = (120.0f - mRectY) * scaleY;
 				if (blueHeight > 0.0f)
-					drawer.drawRect(Rectf(0.0f, 0.0f, 400.0f, blueHeight), Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
-				if (blackBarY >= 0.0f && blackBarY < 224.0f)
-					drawer.drawRect(Rectf(0.0f, blackBarY, 400.0f, 16.0f * scaleY), Color::BLACK);
+					drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y, (float)viewportSize.x, blueHeight),
+						Color(160.0f / 255.0f, 192.0f / 255.0f, 1.0f, 1.0f));
+				if (blackBarY >= 0.0f && blackBarY < (float)viewportSize.y)
+					drawer.drawRect(Rectf((float)viewportPos.x, (float)viewportPos.y + blackBarY, (float)viewportSize.x, 16.0f * scaleY), Color::BLACK);
 				if (mPhase == Phase::PACKAGE)
 				{
-					drawModel(drawer, mIntroMesh, mIntroTexture, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-					drawSkipButton(drawer);
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+					drawSkipButton(drawer, viewportPos, scaleX, scaleY);
 				}
-				drawModel(drawer, mPackageMesh, mPackageTexture, packageFrame(), mPackageScale, mRotationY,
+				drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, packageFrame(), mPackageScale, mRotationY,
 					(mPhase == Phase::PACKAGE) ? 0.0f : mPackageX, 0.0f, 200.0f);
 				if (mPhase == Phase::TITLE && mLogoAlpha > 0.0f)
 				{
-					drawLogo(drawer, mLogoAlpha / 256.0f);
+					drawLogo(drawer, viewportPos, scaleX, scaleY, mLogoAlpha / 256.0f);
 					drawer.setBlendMode(BlendMode::ALPHA);
 					if ((((int)(mTime * 2.0f)) & 1) == 0)
-						drawer.printText(global::mOxyfontSmallNoOutline, Recti(190, 196, 140, 11), "TOUCH TO START", 4,
+					{
+						const Recti textRect(
+							(int)std::lround(viewportPos.x + 190.0f * scaleX),
+							(int)std::lround(viewportPos.y + 196.0f * scaleY),
+							(int)std::lround(140.0f * scaleX),
+							(int)std::lround(11.0f * scaleY));
+						drawer.printText(global::mOxyfontSmallNoOutline, textRect, "TOUCH TO START", 4,
 							Color(0.0f, 0.0f, 0.0f, std::min(1.0f, mLogoAlpha / 256.0f)));
+					}
 				}
 			}
 		}
@@ -333,33 +354,29 @@ namespace
 			return (mPackageMesh.mFrameCount > 16) ? 16.0f : 0.0f;
 		}
 
-		void drawSkipButton(Drawer& drawer)
+		void drawSkipButton(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY)
 		{
 			// RSDKv4: RenderImage(SCREEN_CENTERX_F - 32, 104, 160, 0.25, 0.25,
 			// 32, 32, 64, 64, 704, 544, ...).
-			const float scaleX = 400.0f / 424.0f;
-			const float scaleY = 224.0f / 240.0f;
-			const float x = (212.0f - 32.0f - 8.0f + 212.0f) * scaleX;
-			const float y = (120.0f - (104.0f + 8.0f)) * scaleY;
+			const float x = (float)viewportPos.x + (212.0f - 32.0f - 8.0f + 212.0f) * scaleX;
+			const float y = (float)viewportPos.y + (120.0f - (104.0f + 8.0f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
 			drawer.drawRect(Rectf(x, y, 16.0f * scaleX, 16.0f * scaleY), mIntroTexture,
 				Recti(704, 544, 64, 64), Color(1.0f, 1.0f, 1.0f, 0.9f));
 		}
 
-		void drawLogo(Drawer& drawer, float alpha)
+		void drawLogo(Drawer& drawer, const Vec2i& viewportPos, float scaleX, float scaleY, float alpha)
 		{
 			// RSDKv4 RenderImage(64,32,160,0.3,0.3,256,128,512,256,0,0,...).
-			const float scaleX = 400.0f / 424.0f;
-			const float scaleY = 224.0f / 240.0f;
-			const float x = (64.0f - 256.0f * 0.3f + 212.0f) * scaleX;
-			const float y = (120.0f - (32.0f + 128.0f * 0.3f)) * scaleY;
+			const float x = (float)viewportPos.x + (64.0f - 256.0f * 0.3f + 212.0f) * scaleX;
+			const float y = (float)viewportPos.y + (120.0f - (32.0f + 128.0f * 0.3f)) * scaleY;
 			drawer.setBlendMode(BlendMode::ALPHA);
 			drawer.drawRect(Rectf(x, y, 512.0f * 0.3f * scaleX, 256.0f * 0.3f * scaleY),
 				mLogoTexture, Recti(0, 0, 512, 256), Color(1.0f, 1.0f, 1.0f, alpha));
 		}
 
-		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, float frame, float scale,
-			float rotationY, float translateX, float translateY, float translateZ)
+		void drawModel(Drawer& drawer, const RSDKv4Model& model, DrawerTexture& texture, const Vec2i& viewportPos,
+			float viewportScaleX, float viewportScaleY, float frame, float scale, float rotationY, float translateX, float translateY, float translateZ)
 		{
 			if (model.mUVs.empty() || model.mIndices.empty() || !texture.isValid())
 				return;
@@ -395,8 +412,8 @@ namespace
 				const float rz = vx * sn + vz * cs + translateZ;
 				const float ry = vy + translateY;
 				projected[i] = {
-					200.0f + (136.0f * rx / std::max(1.0f, rz)) * (400.0f / 424.0f),
-					112.0f - (160.0f * ry / std::max(1.0f, rz)) * (224.0f / 240.0f),
+					(float)viewportPos.x + (212.0f + 136.0f * rx / std::max(1.0f, rz)) * viewportScaleX,
+					(float)viewportPos.y + (120.0f - 160.0f * ry / std::max(1.0f, rz)) * viewportScaleY,
 					rz, model.mUVs[i].u, model.mUVs[i].v
 				};
 			}
@@ -557,6 +574,7 @@ void GameApp::update(float timeElapsed)
 		mRSDKv4PrevInputDown = inputDown;
 		if (getRSDKv4TitleIntro().update(dt, pressed))
 		{
+			AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
 			mRSDKv4IntroActive = false;
 			getRSDKv4TitleIntro().clear();
 			Game::instance().startIntoTitleScreen();
@@ -646,9 +664,9 @@ void GameApp::render()
 	GuiBase::render();
 
 #if defined(PLATFORM_ANDROID)
-	if (mRSDKv4IntroActive)
+	if (mRSDKv4IntroActive && nullptr != mGameView)
 	{
-		getRSDKv4TitleIntro().render(drawer);
+		getRSDKv4TitleIntro().render(drawer, mGameView->getGameViewportRect());
 		drawer.performRendering();
 	}
 #endif
@@ -849,6 +867,15 @@ void GameApp::gotoPhase(int phaseNumber)
 			mRSDKv4IntroActive = false;
 			if (isRSDKv4DataPackMounted() && getRSDKv4TitleIntro().initialize())
 			{
+				const std::string audioKeyName = "RSDKv4.MenuIntro";
+				AudioCollection& audioCollection = AudioOut::instance().getAudioCollection();
+				if (audioCollection.registerExternalMusic(audioKeyName, L"RSDKv4/Data/Music/MenuIntro.ogg",
+					AudioCollection::Package::ORIGINAL, false))
+				{
+					const uint64 audioKey = rmx::getMurmur2_64(audioKeyName);
+					AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+					AudioOut::instance().playAudioDirect(audioKey, AudioOut::SoundRegType::MUSIC, AudioOut::CONTEXT_MENU);
+				}
 				mRSDKv4IntroActive = true;
 				mRSDKv4IntroInputLock = 0.35f;
 				mRSDKv4PrevInputDown = InputManager::instance().anythingPressed();
