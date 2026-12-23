@@ -358,7 +358,6 @@ namespace
 			mStopMusicRequested = false;
 			mTime = 0.0f;
 			mPromptBlinkTime = 0.0f;
-			mPromptBlinkTime = 0.0f;
 			return true;
 		}
 
@@ -391,6 +390,7 @@ namespace
 			mSelectionDisabled = false;
 			mStopMusicRequested = false;
 			mTime = 0.0f;
+			mPromptBlinkTime = 0.0f;
 		}
 
 		bool update(float dt, bool pressed)
@@ -553,7 +553,7 @@ namespace
 			{
 				case Phase::ENTER_INTRO:
 				case Phase::INTRO:
-					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix()), false, false;
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix(), false);
 					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
 					if (mPhase == Phase::ENTER_INTRO && mIntroOverlayAlpha > 0.0f)
 					{
@@ -564,16 +564,16 @@ namespace
 
 				case Phase::ENTER_PACKAGE:
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
-					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix());
+					drawModel(drawer, mIntroMesh, mIntroTexture, viewportPos, scaleX, scaleY, mIntroFrame, identityMatrix(), false);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, 0.0f, 0.0f, 200.0f)), true;
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, 0.0f, 0.0f, 200.0f), true);
 					drawSkipButton(drawer, viewportPos, scaleX, scaleY, mSkipButtonAlpha / 256.0f);
 					break;
 
 				case Phase::TITLE:
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f)), true;
+						buildTransform(mPackageScale, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f), true);
 					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
 					if (mFadeRectAlpha > 0.0f)
 					{
@@ -585,7 +585,7 @@ namespace
 				case Phase::EXIT_TITLE:
 					drawPackageBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(1.0f, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f)), true;
+						buildTransform(1.0f, 0.0f, mRotationY, 0.0f, mPackageX, 0.0f, 200.0f), true);
 					drawTitleLogo(drawer, viewportPos, scaleX, scaleY);
 					if (mIntroOverlayAlpha > 0.0f)
 					{
@@ -597,9 +597,9 @@ namespace
 				case Phase::EXIT:
 					drawExitBackdrop(drawer, viewportPos, viewportSize, scaleY);
 					drawModel(drawer, mPackageMesh, mPackageTexture, viewportPos, scaleX, scaleY, mBoxFrame,
-						buildTransform(1.0f, mRotationY, 0.0f, 0.0f, mPackageX, mPackageY, 200.0f)), true;
+						buildTransform(1.0f, mRotationY, 0.0f, 0.0f, mPackageX, mPackageY, 200.0f), true);
 					drawModel(drawer, mCartridgeMesh, mPackageTexture, viewportPos, scaleX, scaleY, 0.0f,
-						buildTransform(1.0f, 0.0f, 0.0f, mRotationZ, 0.0f, mMatrixY, mMatrixZ)), true;
+						buildTransform(1.0f, 0.0f, 0.0f, mRotationZ, 0.0f, mMatrixY, mMatrixZ), true);
 					break;
 			}
 		}
