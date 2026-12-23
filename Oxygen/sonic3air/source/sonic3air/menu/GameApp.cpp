@@ -954,6 +954,8 @@ namespace
 			mButtonMovePos = 0.0f;
 			mTargetButtonMovePos = 0.0f;
 			mConfirmTimer = 0.0f;
+			mStartGamePending = false;
+			mStartGameTimer = 0.0f;
 			mTouchActive = false;
 			mTouchMoved = false;
 			for (float& scale : mButtonScales)
@@ -991,6 +993,8 @@ namespace
 			mButtonMovePos = 0.0f;
 			mTargetButtonMovePos = 0.0f;
 			mConfirmTimer = 0.0f;
+			mStartGamePending = false;
+			mStartGameTimer = 0.0f;
 			mTouchActive = false;
 			mTouchMoved = false;
 			for (float& scale : mButtonScales)
@@ -1002,11 +1006,17 @@ namespace
 				angle = 0.0f;
 		}
 
-		void update(float dt, const Recti& viewport, const Vec2i& screenSize)
+		bool update(float dt, const Recti& viewport, const Vec2i& screenSize)
 		{
 			dt = std::min(std::max(dt, 0.0f), 0.05f);
 			if (dt <= 0.0f)
-				return;
+				return false;
+
+			if (mStartGamePending)
+			{
+				mStartGameTimer = std::max(0.0f, mStartGameTimer - dt);
+				return (mStartGameTimer <= 0.0f);
+			}
 
 			mTime += dt;
 			mFadeTimer = std::min(1.5f, mFadeTimer + dt);
@@ -1050,7 +1060,7 @@ namespace
 				setTargetButton(getSelectedButton() - 1);
 
 			if (controller.A.justPressed() || controller.Start.justPressed())
-				mConfirmTimer = 0.55f;
+				confirmSelectedButton();
 
 			const auto& touches = input.getActiveTouches();
 			if (!touches.empty())
@@ -1091,7 +1101,7 @@ namespace
 					if (hit >= 0)
 					{
 						setTargetButton(hit);
-						mConfirmTimer = 0.55f;
+						confirmSelectedButton();
 					}
 				}
 				mTouchActive = false;
@@ -1107,6 +1117,7 @@ namespace
 			mZ1 += (160.0f - mZ1) / speed;
 			mZ2 += (160.0f - mZ2) / (speed * 1.125f);
 			mZLines += (160.0f - mZLines) / (speed * 1.25f);
+			return false;
 		}
 
 		void render(Drawer& drawer, const Recti& viewport)
@@ -1193,6 +1204,16 @@ namespace
 				drawRSDKImage(drawer, vp, sx, sy, mSegaIDTexture, 180.0f, -92.0f, 0.25f, 0.25f,
 					64.0f, 64.0f, 128.0f, 128.0f, 0.0f, 0.0f, Color(1.0f, 1.0f, 1.0f, fade));
 			}
+
+			if (mStartGamePending)
+			{
+				const float transitionAlpha = 1.0f - std::min(1.0f, mStartGameTimer / 0.30f);
+				if (transitionAlpha > 0.0f)
+				{
+					drawer.setBlendMode(BlendMode::ALPHA);
+					drawer.drawRect(full, Color(0.0f, 0.0f, 0.0f, transitionAlpha));
+				}
+			}
 		}
 
 	private:
@@ -1218,6 +1239,18 @@ namespace
 		{
 			button = clampInt(button, 0, mButtonCount - 1);
 			mTargetButtonMovePos = -(float)button * BUTTON_INCLINE;
+		}
+
+		void confirmSelectedButton()
+		{
+			mConfirmTimer = 0.55f;
+			// Start Game enters S3AIR's existing Data Select and persistent save-slot flow.
+			// The other RSDK menu entries are connected in their own menu-port stages.
+			if (getSelectedButton() == 0 && !mStartGamePending)
+			{
+				mStartGamePending = true;
+				mStartGameTimer = 0.30f;
+			}
 		}
 
 		int hitTestButton(const Vec2f& normalizedTouch, const Recti& viewport, const Vec2i& screenSize) const
@@ -1479,6 +1512,8 @@ namespace
 		float mButtonMovePos = 0.0f;
 		float mTargetButtonMovePos = 0.0f;
 		float mConfirmTimer = 0.0f;
+		bool mStartGamePending = false;
+		float mStartGameTimer = 0.0f;
 		Vec2f mTouchStart;
 		Vec2f mTouchLast;
 		bool mTouchActive = false;
@@ -1595,7 +1630,16 @@ void GameApp::update(float timeElapsed)
 		const float dt = std::min(timeElapsed, 0.05f);
 		if (mRSDKv4MainMenuActive)
 		{
-			getRSDKv4MainMenu().update(dt, mGameView->getGameViewportRect(), FTX::screenSize());
+			if (getRSDKv4MainMenu().update(dt, mGameView->getGameViewportRect(), FTX::screenSize()))
+			{
+				// Use the actual S3AIR data-select flow and its persistent save slots.
+				mRSDKv4MainMenuActive = false;
+				getRSDKv4MainMenu().clear();
+				AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
+				InputManager::instance().setTouchInputMode(InputManager::TouchInputMode::NORMAL_CONTROLS);
+				Game::instance().startIntoDataSelect();
+				onStartGame();
+			}
 		}
 		else if (mRSDKv4IntroActive)
 		{
