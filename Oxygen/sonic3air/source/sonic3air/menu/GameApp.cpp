@@ -949,6 +949,12 @@ namespace
 			mLineFrame = 0.0f;
 			mTimeAttackFrame = 0.0f;
 			mButtonMovePos = 0.0f;
+			mTargetButtonMovePos = 0.0f;
+			mConfirmTimer = 0.0f;
+			mTouchActive = false;
+			mTouchMoved = false;
+			for (float& scale : mButtonScales)
+				scale = 0.0f;
 			mZ1 = -32.0f;
 			mZ2 = -64.0f;
 			mZLines = -128.0f;
@@ -978,6 +984,12 @@ namespace
 			mLineFrame = 0.0f;
 			mTimeAttackFrame = 0.0f;
 			mButtonMovePos = 0.0f;
+			mTargetButtonMovePos = 0.0f;
+			mConfirmTimer = 0.0f;
+			mTouchActive = false;
+			mTouchMoved = false;
+			for (float& scale : mButtonScales)
+				scale = 0.0f;
 			mZ1 = -32.0f;
 			mZ2 = -64.0f;
 			mZLines = -128.0f;
@@ -985,7 +997,7 @@ namespace
 				angle = 0.0f;
 		}
 
-		void update(float dt)
+		void update(float dt, const Recti& viewport, const Vec2i& screenSize)
 		{
 			dt = std::min(std::max(dt, 0.0f), 0.05f);
 			if (dt <= 0.0f)
@@ -993,6 +1005,7 @@ namespace
 
 			mTime += dt;
 			mFadeTimer = std::min(1.5f, mFadeTimer + dt);
+			mConfirmTimer = std::max(0.0f, mConfirmTimer - dt);
 			mCircle1Rotation -= dt;
 			if (mCircle1Rotation < -1.57079632679f)
 				mCircle1Rotation += 1.57079632679f;
@@ -1003,16 +1016,87 @@ namespace
 			mLineFrame += dt * 8.0f;
 			if (mBackgroundLines.mFrameCount > 0 && mLineFrame >= (float)mBackgroundLines.mFrameCount)
 				mLineFrame = std::fmod(mLineFrame, (float)mBackgroundLines.mFrameCount);
-			mTimeAttackFrame += dt * 16.0f;
-			if (mTimeAttackFrame >= 16.0f)
-				mTimeAttackFrame = std::fmod(mTimeAttackFrame, 16.0f);
-
-			for (float& angle : mButtonAngles)
+			if (mTimeAttackMesh.mFrameCount > 0)
 			{
-				angle -= dt;
-				if (angle < -1.57079632679f)
-					angle += 1.57079632679f;
+				mTimeAttackFrame += dt * 16.0f;
+				if (mTimeAttackFrame >= (float)mTimeAttackMesh.mFrameCount)
+					mTimeAttackFrame = std::fmod(mTimeAttackFrame, (float)mTimeAttackMesh.mFrameCount);
 			}
+
+			for (int i = 0; i < 3; ++i)
+			{
+				mButtonAngles[i] -= dt;
+				if (mButtonAngles[i] < -1.57079632679f)
+					mButtonAngles[i] += 1.57079632679f;
+
+				if (mButtonScales[i] < 0.2f)
+				{
+					const float denominator = std::max(0.01f, 60.0f * dt * 16.0f);
+					mButtonScales[i] += (0.25f - mButtonScales[i]) / denominator;
+					mButtonScales[i] = std::min(0.2f, mButtonScales[i]);
+				}
+			}
+
+			const auto& input = InputManager::instance();
+			const auto& controller = input.getController(0);
+			if (controller.Right.justPressedOrRepeat())
+				setTargetButton(getSelectedButton() + 1);
+			else if (controller.Left.justPressedOrRepeat())
+				setTargetButton(getSelectedButton() - 1);
+
+			if (controller.A.justPressed() || controller.Start.justPressed())
+				mConfirmTimer = 0.55f;
+
+			const auto& touches = input.getActiveTouches();
+			if (!touches.empty())
+			{
+				const Vec2f position = touches[0].mPosition;
+				if (!mTouchActive)
+				{
+					mTouchActive = true;
+					mTouchStart = position;
+					mTouchLast = position;
+					mTouchMoved = false;
+				}
+				else
+				{
+					const Vec2f delta = position - mTouchLast;
+					if (std::abs(position.x - mTouchStart.x) > 0.018f ||
+						std::abs(position.y - mTouchStart.y) > 0.045f)
+						mTouchMoved = true;
+					if (mTouchMoved)
+					{
+						mButtonMovePos += delta.x * 1.8f;
+						clampButtonMove();
+						mTargetButtonMovePos = mButtonMovePos;
+					}
+					mTouchLast = position;
+				}
+			}
+			else if (mTouchActive)
+			{
+				if (mTouchMoved)
+				{
+					const int selected = clampInt((int)std::lround(-mButtonMovePos / BUTTON_INCLINE), 0, 2);
+					setTargetButton(selected);
+				}
+				else
+				{
+					const int hit = hitTestButton(mTouchStart, viewport, screenSize);
+					if (hit >= 0)
+					{
+						setTargetButton(hit);
+						mConfirmTimer = 0.55f;
+					}
+				}
+				mTouchActive = false;
+				mTouchMoved = false;
+			}
+
+			const float moveFactor = std::min(1.0f, dt * 12.0f);
+			mButtonMovePos += (mTargetButtonMovePos - mButtonMovePos) * moveFactor;
+			if (std::abs(mTargetButtonMovePos - mButtonMovePos) < 0.0005f)
+				mButtonMovePos = mTargetButtonMovePos;
 
 			const float speed = std::max(0.01f, dt * 60.0f * 16.0f);
 			mZ1 += (160.0f - mZ1) / speed;
@@ -1048,18 +1132,19 @@ namespace
 				Color(224.0f / 255.0f, 0.0f, 0.0f, fade));
 
 			const char* labels[3] = { "START GAME", "TIME ATTACK", "HELP & OPTIONS" };
+			const int selectedButton = getSelectedButton();
 			for (int i = 0; i < 3; ++i)
 			{
-				const float angle = mButtonMovePos + (float)i * 0.15707964f;
+				const float angle = mButtonMovePos + (float)i * BUTTON_INCLINE;
 				const float x = 1024.0f * std::sin(angle);
 				const float y = 128.0f * std::sin(angle) + 16.0f;
 				const float z = -512.0f * std::cos(angle) + 672.0f;
 				const float perspective = 160.0f / std::max(1.0f, z);
 				const float centerX = 212.0f + 136.0f * x / std::max(1.0f, z);
 				const float centerY = 120.0f - 160.0f * y / std::max(1.0f, z);
-				const Color circleTint = (i == 0) ? Color(1.0f, 0.75f, 0.0f, fade) : Color(1.0f, 1.0f, 0.0f, fade);
+				const Color circleTint = (i == selectedButton) ? Color(1.0f, 0.75f, 0.0f, fade) : Color(1.0f, 1.0f, 0.0f, fade);
 				drawRSDKImage(drawer, vp, sx, sy, mCircleTexture, centerX - 212.0f, 120.0f - centerY,
-					0.2f * perspective, 0.2f * perspective, 256.0f, 256.0f, 512.0f, 512.0f,
+					mButtonScales[i] * perspective, mButtonScales[i] * perspective, 256.0f, 256.0f, 512.0f, 512.0f,
 					0.0f, 0.0f, circleTint);
 
 				const float rotation = mButtonAngles[i];
@@ -1079,10 +1164,12 @@ namespace
 					drawTexturedModel(drawer, mOptionsMesh, mIntroTexture, 0.0f, matrix, vp, sx, sy, true);
 				}
 
-				if (std::abs(x) < 8.0f)
+				if (std::abs(angle) < 0.012f)
 				{
 					const float textScale = 0.15f * perspective;
-					const float alpha = fade;
+					float alpha = fade;
+					if (i == selectedButton && mConfirmTimer > 0.0f && (((int)(mConfirmTimer * 16.0f) & 1) == 0))
+						alpha *= 0.15f;
 					mHeadingFont.drawText(drawer, vp, sx, sy, labels[i],
 						136.0f * x / std::max(1.0f, z),
 						160.0f * (y - 72.0f) / std::max(1.0f, z),
@@ -1099,6 +1186,56 @@ namespace
 		}
 
 	private:
+		static const constexpr float BUTTON_INCLINE = 0.15707964f;
+
+		static int clampInt(int value, int minimum, int maximum)
+		{
+			return std::min(maximum, std::max(minimum, value));
+		}
+
+		int getSelectedButton() const
+		{
+			return clampInt((int)std::lround(-mTargetButtonMovePos / BUTTON_INCLINE), 0, 2);
+		}
+
+		void clampButtonMove()
+		{
+			const float maximumOffset = -2.0f * BUTTON_INCLINE;
+			mButtonMovePos = std::min(0.0f, std::max(maximumOffset, mButtonMovePos));
+		}
+
+		void setTargetButton(int button)
+		{
+			button = clampInt(button, 0, 2);
+			mTargetButtonMovePos = -(float)button * BUTTON_INCLINE;
+		}
+
+		int hitTestButton(const Vec2f& normalizedTouch, const Recti& viewport, const Vec2i& screenSize) const
+		{
+			if (viewport.width <= 0 || viewport.height <= 0 || screenSize.x <= 0 || screenSize.y <= 0)
+				return -1;
+
+			const float screenX = normalizedTouch.x * (float)screenSize.x;
+			const float screenY = normalizedTouch.y * (float)screenSize.y;
+			const float logicalX = ((screenX - (float)viewport.x) / (float)viewport.width) * 424.0f - 212.0f;
+			const float logicalY = 120.0f - ((screenY - (float)viewport.y) / (float)viewport.height) * 240.0f;
+
+			for (int i = 0; i < 3; ++i)
+			{
+				const float angle = mButtonMovePos + (float)i * BUTTON_INCLINE;
+				const float x = 1024.0f * std::sin(angle);
+				const float y = 128.0f * std::sin(angle) + 16.0f;
+				const float z = -512.0f * std::cos(angle) + 672.0f;
+				const float centerX = 212.0f + 136.0f * x / std::max(1.0f, z);
+				const float centerY = 120.0f - 160.0f * y / std::max(1.0f, z);
+				const float dx = logicalX - centerX;
+				const float dy = logicalY - centerY;
+				if (dx * dx + dy * dy <= 48.0f * 48.0f)
+					return i;
+			}
+			return -1;
+		}
+
 		struct Matrix4 { float m[4][4] = {}; };
 
 		static Matrix4 identityMatrix()
@@ -1328,6 +1465,13 @@ namespace
 		float mLineFrame = 0.0f;
 		float mTimeAttackFrame = 0.0f;
 		float mButtonMovePos = 0.0f;
+		float mTargetButtonMovePos = 0.0f;
+		float mConfirmTimer = 0.0f;
+		Vec2f mTouchStart;
+		Vec2f mTouchLast;
+		bool mTouchActive = false;
+		bool mTouchMoved = false;
+		float mButtonScales[3] = {};
 		float mZ1 = -32.0f, mZ2 = -64.0f, mZLines = -128.0f;
 		float mButtonAngles[3] = {};
 	};
@@ -1439,7 +1583,7 @@ void GameApp::update(float timeElapsed)
 		const float dt = std::min(timeElapsed, 0.05f);
 		if (mRSDKv4MainMenuActive)
 		{
-			getRSDKv4MainMenu().update(dt);
+			getRSDKv4MainMenu().update(dt, mGameView->getGameViewportRect(), FTX::screenSize());
 		}
 		else if (mRSDKv4IntroActive)
 		{
