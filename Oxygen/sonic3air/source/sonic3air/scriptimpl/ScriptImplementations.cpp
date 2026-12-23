@@ -8,8 +8,10 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/scriptimpl/ScriptImplementations.h"
+#include "sonic3air/scriptimpl/ModLevelEditor.h"
 
 #include "oxygen/application/video/VideoOut.h"
+#include "oxygen/file/RSDKv4DataPack.h"
 #include "oxygen/rendering/utils/Kosinski.h"
 #include "oxygen/simulation/EmulatorInterface.h"
 #include "oxygen/simulation/RuntimeEnvironment.h"
@@ -25,6 +27,74 @@ namespace s3air
 	inline EmulatorInterface& getEmulatorInterface()
 	{
 		return *lemon::Runtime::getActiveEnvironmentSafe<RuntimeEnvironment>().mEmulatorInterface;
+	}
+
+	bool makeRSDKVirtualPath(lemon::StringRef filename, std::string& outPath)
+	{
+		outPath.clear();
+		if (!filename.isValid())
+			return false;
+
+		const std::string relativePath = filename.getString();
+		if (relativePath.empty() || relativePath.front() == '/' ||
+			relativePath.find('\\') != std::string::npos ||
+			relativePath.find(':') != std::string::npos ||
+			relativePath.find("..") != std::string::npos)
+			return false;
+
+		outPath = "RSDKv4/" + relativePath;
+		return true;
+	}
+
+	bool RSDK_isDataPackMounted()
+	{
+		return isRSDKv4DataPackMounted();
+	}
+
+	bool RSDK_hasFile(lemon::StringRef filename)
+	{
+		std::string path;
+		return isRSDKv4DataPackMounted() && FTX::FileSystem.hasInstance() &&
+			makeRSDKVirtualPath(filename, path) && FTX::FileSystem->exists(std::string_view(path));
+	}
+
+	uint64 RSDK_getFileSize(lemon::StringRef filename)
+	{
+		std::string path;
+		if (!isRSDKv4DataPackMounted() || !FTX::FileSystem.hasInstance() || !makeRSDKVirtualPath(filename, path))
+			return 0;
+		return FTX::FileSystem->getFileSize(std::string_view(path));
+	}
+
+	uint32 RSDK_loadFile(lemon::StringRef filename, uint32 targetAddress, uint32 offset, uint32 maxBytes)
+	{
+		std::string path;
+		if (!isRSDKv4DataPackMounted() || !FTX::FileSystem.hasInstance() || !makeRSDKVirtualPath(filename, path))
+			return 0;
+
+		std::vector<uint8> data;
+		if (!FTX::FileSystem->readFile(std::string_view(path), data) || offset >= data.size())
+			return 0;
+
+		const size_t available = data.size() - offset;
+		const size_t bytes = (maxBytes == 0) ? available : std::min<size_t>(available, maxBytes);
+		if (bytes == 0 || bytes > 0xffffffffu)
+			return 0;
+
+		EmulatorInterface& emulator = getEmulatorInterface();
+		if (!emulator.isValidMemoryRegion(targetAddress, (uint32)bytes))
+			return 0;
+		uint8* destination = emulator.getMemoryPointer(targetAddress, true, (uint32)bytes);
+		if (nullptr == destination)
+			return 0;
+
+		memcpy(destination, data.data() + offset, bytes);
+		return (uint32)bytes;
+	}
+
+	bool LevelEditor_open()
+	{
+		return ModLevelEditor::open();
 	}
 
 	void kosinskiDecompress()
@@ -122,6 +192,19 @@ void ScriptImplementations::registerScriptBindings(lemon::Module& module)
 	lemon::ModuleBindingsBuilder builder(module);
 
 	const BitFlagSet<lemon::Function::Flag> defaultFlags(lemon::Function::Flag::ALLOW_INLINE_EXECUTION);
+
+	builder.addNativeFunction("RSDK.isDataPackMounted", lemon::wrap(&s3air::RSDK_isDataPackMounted), defaultFlags);
+
+	builder.addNativeFunction("RSDK.hasFile", lemon::wrap(&s3air::RSDK_hasFile), defaultFlags)
+		.setParameters("filename");
+
+	builder.addNativeFunction("RSDK.getFileSize", lemon::wrap(&s3air::RSDK_getFileSize), defaultFlags)
+		.setParameters("filename");
+
+	builder.addNativeFunction("RSDK.loadFile", lemon::wrap(&s3air::RSDK_loadFile), defaultFlags)
+		.setParameters("filename", "targetAddress", "offset", "maxBytes");
+
+	builder.addNativeFunction("LevelEditor.open", lemon::wrap(&s3air::LevelEditor_open), defaultFlags);
 
 	builder.addNativeFunction("Kosinski.Decompress", lemon::wrap(&s3air::kosinskiDecompress), defaultFlags);
 	builder.addNativeFunction("WriteScrollOffsets", lemon::wrap(&s3air::writeScrollOffsets), defaultFlags);
