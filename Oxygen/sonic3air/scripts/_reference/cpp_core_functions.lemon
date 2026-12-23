@@ -231,6 +231,11 @@ declare function void Input.setControllerRumble(s8 playerIndex, float lowFrequen
 declare function void Input.setControllerLEDs(u8 playerIndex, u32 color)
 
 declare function void yieldExecution()
+declare function bool Graphics.setScreenFilter(string internalName, u8 variant, bool scanlines)
+declare function string Graphics.getScreenFilterName()
+declare function u8 Graphics.getScreenFilterVariant()
+declare function bool Graphics.getScanlines()
+
 declare function u16 getScreenWidth()
 declare function u16 getScreenHeight()
 declare function u16 getScreenCenterX()
@@ -370,6 +375,9 @@ declare function u16 Audio.getNumAudioInstances()
 
 declare function u8 Mods.isModActive(string modName)
 declare function s32 Mods.getModPriority(string modName)
+declare function bool Mods.hasSetting(string identifier)
+declare function u32 Mods.getSetting(string identifier)
+declare function bool Mods.setSetting(string identifier, u32 value)
 
 declare function void debugLog(any value)
 declare function void debugLogColors(string name, u32 startAddress, u8 numColors)
@@ -395,6 +403,7 @@ declare function void System.writeDisplayLine(string text)
 declare function void CrowdControl.sendResponse(u32 id, u8 status, string message)
 
 declare function u32 Game.getSetting(u32 settingId)
+declare function void Game.setSetting(u32 settingId, u32 value)
 declare function bool Game.isSecretUnlocked(u32 secretId)
 declare function void Game.setSecretUnlocked(u32 secretId)
 declare function void Game.triggerRestart()
