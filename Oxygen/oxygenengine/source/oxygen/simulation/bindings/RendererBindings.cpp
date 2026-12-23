@@ -110,6 +110,47 @@ namespace
 		return Configuration::instance().mScreenFilter.mScanlines > 0;
 	}
 
+	uint16 Graphics_getFilterCount()
+	{
+		return (uint16)std::min<size_t>(UpscalerCollection::instance().getUpscalers().size(), 0xffff);
+	}
+
+	lemon::StringRef Graphics_getFilterName(uint16 index)
+	{
+		const std::vector<UpscalerDefinition>& upscalers = UpscalerCollection::instance().getUpscalers();
+		return (index < upscalers.size()) ? lemon::StringRef(upscalers[index].mInternalName) : lemon::StringRef();
+	}
+
+	lemon::StringRef Graphics_getFilterDisplayName(uint16 index)
+	{
+		const std::vector<UpscalerDefinition>& upscalers = UpscalerCollection::instance().getUpscalers();
+		return (index < upscalers.size()) ? lemon::StringRef(upscalers[index].mDisplayName) : lemon::StringRef();
+	}
+
+	uint16 Graphics_getFilterVariantCount(lemon::StringRef internalName)
+	{
+		if (!internalName.isValid())
+			return 0;
+		for (const UpscalerDefinition& upscaler : UpscalerCollection::instance().getUpscalers())
+		{
+			if (upscaler.mInternalName == internalName.getString())
+				return (uint16)std::min<size_t>(upscaler.mVariants.size(), 0xffff);
+		}
+		return 0;
+	}
+
+	lemon::StringRef Graphics_getFilterVariantName(lemon::StringRef internalName, uint16 variant)
+	{
+		if (!internalName.isValid())
+			return lemon::StringRef();
+		for (const UpscalerDefinition& upscaler : UpscalerCollection::instance().getUpscalers())
+		{
+			if (upscaler.mInternalName == internalName.getString())
+				return (variant < upscaler.mVariants.size()) ? lemon::StringRef(upscaler.mVariants[variant].mDisplayName) : lemon::StringRef();
+		}
+		return lemon::StringRef();
+	}
+
 	uint32 Color_fromHSVA(float hue, float saturation, float value, float alpha)
 	{
 		Color color;
@@ -1125,6 +1166,20 @@ void RendererBindings::registerBindings(lemon::Module& module)
 		builder.addNativeFunction("Graphics.getScreenFilterVariant", lemon::wrap(&Graphics_getScreenFilterVariant), defaultFlags);
 
 		builder.addNativeFunction("Graphics.getScanlines", lemon::wrap(&Graphics_getScanlines), defaultFlags);
+
+		builder.addNativeFunction("Graphics.getFilterCount", lemon::wrap(&Graphics_getFilterCount), defaultFlags);
+
+		builder.addNativeFunction("Graphics.getFilterName", lemon::wrap(&Graphics_getFilterName), defaultFlags)
+			.setParameters("index");
+
+		builder.addNativeFunction("Graphics.getFilterDisplayName", lemon::wrap(&Graphics_getFilterDisplayName), defaultFlags)
+			.setParameters("index");
+
+		builder.addNativeFunction("Graphics.getFilterVariantCount", lemon::wrap(&Graphics_getFilterVariantCount), defaultFlags)
+			.setParameters("internalName");
+
+		builder.addNativeFunction("Graphics.getFilterVariantName", lemon::wrap(&Graphics_getFilterVariantName), defaultFlags)
+			.setParameters("internalName", "variant");
 
 
 		// Screen size query
