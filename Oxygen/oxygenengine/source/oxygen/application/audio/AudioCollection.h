@@ -97,6 +97,7 @@ public:
 	void clear();
 	void clearPackage(Package package);
 	bool loadFromJson(const std::wstring& basepath, const std::wstring& filename, Package package);
+	bool registerExternalMusic(std::string_view keyString, const std::wstring& sourceFile, Package package, bool looping, uint32 loopStart = 0);
 
 	void registerAudioDefinitionKeyIds(AudioDefinition& audioDefinition);
 	void unregisterAudioDefinitionKeyIds(const AudioDefinition& audioDefinition);
