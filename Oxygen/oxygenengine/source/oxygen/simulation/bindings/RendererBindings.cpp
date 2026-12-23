@@ -10,6 +10,8 @@
 #include "oxygen/simulation/bindings/RendererBindings.h"
 #include "oxygen/simulation/bindings/LemonScriptBindings.h"
 #include "oxygen/application/video/VideoOut.h"
+#include "oxygen/application/Configuration.h"
+#include "oxygen/drawing/upscaler/UpscalerCollection.h"
 #include "oxygen/rendering/parts/RenderParts.h"
 #include "oxygen/resources/FontCollection.h"
 #include "oxygen/simulation/EmulatorInterface.h"
@@ -51,6 +53,62 @@ namespace
 		return (uint16)(VideoOut::instance().getScreenWidth() - 320) / 2;
 	}
 
+
+	bool Graphics_setScreenFilter(lemon::StringRef internalName, uint8 variant, bool scanlines)
+	{
+		if (!internalName.isValid())
+			return false;
+
+		UpscalerCollection& collection = UpscalerCollection::instance();
+		const std::vector<UpscalerDefinition>& upscalers = collection.getUpscalers();
+		int upscalerIndex = -1;
+		for (size_t i = 0; i < upscalers.size(); ++i)
+		{
+			if (upscalers[i].mInternalName == internalName.getString())
+			{
+				upscalerIndex = (int)i;
+				break;
+			}
+		}
+		if (upscalerIndex < 0)
+			return false;
+
+		const UpscalerDefinition& upscaler = upscalers[(size_t)upscalerIndex];
+		if (upscaler.mVariants.empty() || variant >= upscaler.mVariants.size())
+			return false;
+
+		Configuration::ScreenFilter& config = Configuration::instance().mScreenFilter;
+		collection.setCurrentConfigUpscalerByIndex(upscalerIndex);
+		if (upscaler.mInternalName == "pixel")
+			config.mPixelVariant = variant;
+		else if (upscaler.mInternalName == "hqx")
+			config.mHQxVariant = variant;
+
+		// The built-in Pixel shader treats scanlines as a binary technique switch.
+		config.mScanlines = (upscaler.mInternalName == "pixel" && scanlines) ? 1 : 0;
+		Configuration::instance().saveSettings();
+		return true;
+	}
+
+	lemon::StringRef Graphics_getScreenFilterName()
+	{
+		return lemon::StringRef(Configuration::instance().mScreenFilter.mUpscalerName);
+	}
+
+	uint8 Graphics_getScreenFilterVariant()
+	{
+		const Configuration::ScreenFilter& config = Configuration::instance().mScreenFilter;
+		if (config.mUpscalerName == "pixel")
+			return (uint8)clamp(config.mPixelVariant, 0, 255);
+		if (config.mUpscalerName == "hqx")
+			return (uint8)clamp(config.mHQxVariant, 0, 255);
+		return 0;
+	}
+
+	bool Graphics_getScanlines()
+	{
+		return Configuration::instance().mScreenFilter.mScanlines > 0;
+	}
 
 	uint32 Color_fromHSVA(float hue, float saturation, float value, float alpha)
 	{
@@ -1056,6 +1114,17 @@ void RendererBindings::registerBindings(lemon::Module& module)
 		const BitFlagSet<lemon::Function::Flag> defaultFlags(lemon::Function::Flag::ALLOW_INLINE_EXECUTION);
 		const BitFlagSet<lemon::Function::Flag> compileTimeConstant(lemon::Function::Flag::ALLOW_INLINE_EXECUTION, lemon::Function::Flag::COMPILE_TIME_CONSTANT);
 		const BitFlagSet<lemon::Function::Flag> deprecatedFlags(lemon::Function::Flag::ALLOW_INLINE_EXECUTION, lemon::Function::Flag::DEPRECATED);
+
+
+		// Script-controlled output filter configuration.
+		builder.addNativeFunction("Graphics.setScreenFilter", lemon::wrap(&Graphics_setScreenFilter), defaultFlags)
+			.setParameters("internalName", "variant", "scanlines");
+
+		builder.addNativeFunction("Graphics.getScreenFilterName", lemon::wrap(&Graphics_getScreenFilterName), defaultFlags);
+
+		builder.addNativeFunction("Graphics.getScreenFilterVariant", lemon::wrap(&Graphics_getScreenFilterVariant), defaultFlags);
+
+		builder.addNativeFunction("Graphics.getScanlines", lemon::wrap(&Graphics_getScanlines), defaultFlags);
 
 
 		// Screen size query
