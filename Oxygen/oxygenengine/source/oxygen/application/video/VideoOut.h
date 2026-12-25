@@ -91,17 +91,13 @@ private:
 		FRAME_READY			// Last frame was completed, waiting to be rendered
 	};
 
-	struct QueuedTexturedMesh
+	struct QueuedMesh
 	{
+		bool mTextured = false;
 		uint64 mSpriteKey = 0;
 		uint16 mRenderQueue = 0;
-		std::vector<DrawerMeshVertex> mVertices;
-	};
-
-	struct QueuedColorMesh
-	{
-		uint16 mRenderQueue = 0;
-		std::vector<DrawerMeshVertex_P2_C4> mVertices;
+		std::vector<DrawerMeshVertex> mTexturedVertices;
+		std::vector<DrawerMeshVertex_P2_C4> mColorVertices;
 	};
 
 	struct MeshTextureCacheEntry
@@ -141,8 +137,7 @@ private:
 	std::vector<Geometry*> mGeometries;
 	GeometryFactory mGeometryFactory;
 	uint32 mQueuedMeshTriangleCount = 0;
-	std::vector<QueuedTexturedMesh> mQueuedTexturedMeshes;
-	std::vector<QueuedColorMesh> mQueuedColorMeshes;
+	std::vector<QueuedMesh> mQueuedMeshes;
 	std::unordered_map<uint64, MeshTextureCacheEntry> mMeshTextureCache;
 
 	bool mDebugDrawRenderingRequested = false;
