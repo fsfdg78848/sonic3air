@@ -16,6 +16,7 @@
 #include "oxygen/drawing/Drawer.h"
 #include "oxygen/drawing/DrawerTexture.h"
 #include "oxygen/drawing/software/BlitterHelper.h"
+#include "oxygen/drawing/software/SoftwareRasterizer.h"
 
 #if defined(PLATFORM_VITA)
 	#include <psp2/kernel/clib.h>
@@ -292,6 +293,54 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 			blitterOptions.mAddedColor = &tg.mAddedColor;
 
 			mBlitter.blitSprite(Blitter::OutputWrapper(mGameScreenTexture.accessBitmap(), mCurrentViewport), Blitter::SpriteWrapper(tg.mDrawerTexture.accessBitmap(), Vec2i()), tg.mRect.getPos(), blitterOptions);
+			break;
+		}
+
+		case Geometry::Type::TEXTURED_MESH:
+		{
+			const TexturedMeshGeometry& mesh = static_cast<const TexturedMeshGeometry&>(geometry);
+			if (mesh.mTriangles.empty() || mesh.mTexture.getBitmap().empty())
+				break;
+
+			BitmapViewMutable<uint32> outputView(gameScreenBitmap);
+			BitmapView<uint32> inputView(mesh.mTexture.getBitmap());
+			Blitter::Options options;
+			options.mBlendMode = BlendMode::ALPHA;
+			options.mSamplingMode = SamplingMode::POINT;
+			SoftwareRasterizer rasterizer(outputView, options);
+			SoftwareRasterizer::Vertex triangle[3];
+			for (size_t i = 0; i + 2 < mesh.mTriangles.size(); i += 3)
+			{
+				for (int k = 0; k < 3; ++k)
+				{
+					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition;
+					triangle[k].mUV = mesh.mTriangles[i + k].mTexcoords;
+				}
+				rasterizer.drawTriangle(triangle, inputView, false);
+			}
+			break;
+		}
+
+		case Geometry::Type::VERTEX_COLOR_MESH:
+		{
+			const VertexColorMeshGeometry& mesh = static_cast<const VertexColorMeshGeometry&>(geometry);
+			if (mesh.mTriangles.empty())
+				break;
+
+			BitmapViewMutable<uint32> outputView(gameScreenBitmap);
+			Blitter::Options options;
+			options.mBlendMode = BlendMode::ALPHA;
+			SoftwareRasterizer rasterizer(outputView, options);
+			SoftwareRasterizer::Vertex triangle[3];
+			for (size_t i = 0; i + 2 < mesh.mTriangles.size(); i += 3)
+			{
+				for (int k = 0; k < 3; ++k)
+				{
+					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition;
+					triangle[k].mColor = mesh.mTriangles[i + k].mColor;
+				}
+				rasterizer.drawTriangle(triangle);
+			}
 			break;
 		}
 
