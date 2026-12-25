@@ -577,6 +577,11 @@ void VideoOut::renderGameScreen()
 	{
 		collectGeometries(mGeometries);
 	}
+	else
+	{
+		mQueuedTexturedMeshes.clear();
+		mQueuedColorMeshes.clear();
+	}
 
 	// Render them
 	mActiveRenderer->renderGameScreen(mGeometries);
