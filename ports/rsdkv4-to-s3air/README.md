@@ -59,10 +59,8 @@ Renderer.drawColorTriangle(
 
 Renderer.drawTexturedTriangle(
     "Chaotix.DisplayBlock",
-    40.0f, 40.0f, 0.0f, 0.0f,
-    120.0f, 40.0f, 1.0f, 0.0f,
-    80.0f, 120.0f, 0.5f, 1.0f,
-    0x7000
+    40.0f, 40.0f, 120.0f, 40.0f, 80.0f, 120.0f,
+    0x00000000, 0xffff0000, 0x8000ffff, 0x7000
 )
 ```
 
