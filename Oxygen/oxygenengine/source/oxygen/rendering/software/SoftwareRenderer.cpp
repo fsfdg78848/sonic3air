@@ -303,8 +303,9 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 			if (mesh.mTriangles.empty() || mesh.mTexture.getBitmap().empty())
 				break;
 
-			BitmapViewMutable<uint32> outputView(gameScreenBitmap);
+			BitmapViewMutable<uint32> outputView(gameScreenBitmap, mCurrentViewport);
 			BitmapView<uint32> inputView(mesh.mTexture.getBitmap());
+			const Vec2f viewportOffset(mCurrentViewport.getPos());
 			Blitter::Options options;
 			options.mBlendMode = BlendMode::ALPHA;
 			options.mSamplingMode = SamplingMode::POINT;
@@ -314,7 +315,7 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 			{
 				for (int k = 0; k < 3; ++k)
 				{
-					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition;
+					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition - viewportOffset;
 					triangle[k].mUV = mesh.mTriangles[i + k].mTexcoords;
 				}
 				rasterizer.drawTriangle(triangle, inputView, false);
@@ -329,7 +330,8 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 			if (mesh.mTriangles.empty())
 				break;
 
-			BitmapViewMutable<uint32> outputView(gameScreenBitmap);
+			BitmapViewMutable<uint32> outputView(gameScreenBitmap, mCurrentViewport);
+			const Vec2f viewportOffset(mCurrentViewport.getPos());
 			Blitter::Options options;
 			options.mBlendMode = BlendMode::ALPHA;
 			SoftwareRasterizer rasterizer(outputView, options);
@@ -338,7 +340,7 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 			{
 				for (int k = 0; k < 3; ++k)
 				{
-					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition;
+					triangle[k].mPosition = mesh.mTriangles[i + k].mPosition - viewportOffset;
 					triangle[k].mColor = mesh.mTriangles[i + k].mColor;
 				}
 				rasterizer.drawTriangle(triangle);
