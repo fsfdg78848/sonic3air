@@ -1,0 +1,167 @@
+{
+  "format": "ChaotixBonus-source-camera-culling-v1",
+  "source": "Chaotix/BonusStage.txt",
+  "camera_startup_pose": {
+    "world_x": 2304,
+    "world_y": -2304,
+    "world_z": 8000,
+    "current_column": 0,
+    "current_layer": 0,
+    "drawn_layer": 0,
+    "draw_distance": 6,
+    "layer_spacing": 6,
+    "columns": 2
+  },
+  "acts": {
+    "1": {
+      "stage_dimensions": [
+        2304,
+        2304
+      ],
+      "object_count": 1017,
+      "stage_property": 1,
+      "culling": {
+        "total_cullable_objects": 1014,
+        "visible_cullable_objects": 122,
+        "inactive_cullable_objects": 892,
+        "by_type": {
+          "Block": {
+            "total": 631,
+            "visible": 98,
+            "inactive": 533
+          },
+          "Ring": {
+            "total": 138,
+            "visible": 0,
+            "inactive": 138
+          },
+          "Wall": {
+            "total": 245,
+            "visible": 24,
+            "inactive": 221
+          }
+        }
+      }
+    },
+    "2": {
+      "stage_dimensions": [
+        1536,
+        1536
+      ],
+      "object_count": 1009,
+      "stage_property": 0,
+      "culling": {
+        "total_cullable_objects": 1006,
+        "visible_cullable_objects": 91,
+        "inactive_cullable_objects": 915,
+        "by_type": {
+          "Block": {
+            "total": 623,
+            "visible": 60,
+            "inactive": 563
+          },
+          "Ring": {
+            "total": 238,
+            "visible": 19,
+            "inactive": 219
+          },
+          "Wall": {
+            "total": 145,
+            "visible": 12,
+            "inactive": 133
+          }
+        }
+      }
+    },
+    "3": {
+      "stage_dimensions": [
+        2304,
+        2304
+      ],
+      "object_count": 1021,
+      "stage_property": 1,
+      "culling": {
+        "total_cullable_objects": 1018,
+        "visible_cullable_objects": 79,
+        "inactive_cullable_objects": 939,
+        "by_type": {
+          "Block": {
+            "total": 278,
+            "visible": 46,
+            "inactive": 232
+          },
+          "Ring": {
+            "total": 445,
+            "visible": 8,
+            "inactive": 437
+          },
+          "Wall": {
+            "total": 295,
+            "visible": 25,
+            "inactive": 270
+          }
+        }
+      }
+    },
+    "4": {
+      "stage_dimensions": [
+        1536,
+        1536
+      ],
+      "object_count": 423,
+      "stage_property": 0,
+      "culling": {
+        "total_cullable_objects": 420,
+        "visible_cullable_objects": 33,
+        "inactive_cullable_objects": 387,
+        "by_type": {
+          "Block": {
+            "total": 246,
+            "visible": 13,
+            "inactive": 233
+          },
+          "Ring": {
+            "total": 96,
+            "visible": 0,
+            "inactive": 96
+          },
+          "Wall": {
+            "total": 78,
+            "visible": 20,
+            "inactive": 58
+          }
+        }
+      }
+    },
+    "5": {
+      "stage_dimensions": [
+        2304,
+        2304
+      ],
+      "object_count": 699,
+      "stage_property": 1,
+      "culling": {
+        "total_cullable_objects": 696,
+        "visible_cullable_objects": 79,
+        "inactive_cullable_objects": 617,
+        "by_type": {
+          "Block": {
+            "total": 181,
+            "visible": 46,
+            "inactive": 135
+          },
+          "Ring": {
+            "total": 236,
+            "visible": 8,
+            "inactive": 228
+          },
+          "Wall": {
+            "total": 279,
+            "visible": 25,
+            "inactive": 254
+          }
+        }
+      }
+    }
+  }
+}

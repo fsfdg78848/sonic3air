@@ -1,4 +1,4 @@
-# S3AIR RSDKv4 Chaotix Bonus conversion tools — v0.5
+# S3AIR RSDKv4 Chaotix Bonus conversion tools — v0.6
 
 This package contains source-analysis, geometry conversion, and texture-conversion tools for the five Chaotix Bonus RSDKv4 Acts. The tools workspace excludes the original archive and encrypted Data.rsdk packs. A separate resources-only sprite mod is provided in the downloadable `Chaotix_Bonus_Texture_Bridge_Resources_v0.6.zip`; it registers source texture sheets but is **not** a playable S3AIR Mod.
 
@@ -8,6 +8,7 @@ This package contains source-analysis, geometry conversion, and texture-conversi
 - `tools/parse_rsdkv4_chunks.py`: decodes the three-byte 128x128 chunk descriptors.
 - `tools/export_chaotix_mesh.py`: exports static Block, Wall and Ring geometry using correct per-Act 1536/2304 world-wrap dimensions.
 - `tools/project_chaotix_frame.py`: applies RSDKv4 wrapping, reference-camera translation, perspective projection, Block_HideFaces, UV/color materials, and far-to-near average-depth sorting.\n- `tools/convert_rsdkv4_palette_gif.py`: converts indexed RSDKv4 GIF sheets to RGBA PNG while preserving palette-index 0 transparency and source dimensions.
+- `tools/chaotix_camera_runtime.py`: reference model for the RSDKv4 camera translation, layer/column rollover, and Block/Wall/Ring visibility culling.
 
 ## Run
 
@@ -57,3 +58,18 @@ Renderer.drawTexturedTriangle("Chaotix.DisplayBlock", 40.0f, 40.0f, 120.0f, 40.0
 The textured call only resolves PNG-backed `ComponentSprite` keys; palette GIF/BMP sprite entries are deliberately rejected rather than incorrectly sampled as RGBA. The source `Display.gif` and `Background.gif` have now been converted to PNG sprite sheets, preserving their original 512 × 512 and 512 × 1024 dimensions. Palette index 0 is encoded as alpha 0; all other palette indices remain opaque, even if their RGB value equals the index-0 magenta. The resources-only mod registers them as `chaotix_bonus_display` and `chaotix_bonus_background`. The queue is capped at 32,768 triangles per simulation frame and batches adjacent calls with the same sprite key and render queue. Software rendering clips to the active viewport; OpenGL uses the same UV and color vertex formats through the existing mesh VAO.
 
 The engine bridge passed GitHub Actions run #204: Android Debug APK compilation succeeded, runtime asset verification passed, and required ARM64 native libraries were present. The APK was 95,171,871 bytes and was uploaded as artifact `17865589847` (https://github.com/fsfdg78848/sonic3air/actions/runs/51829931627/artifacts/17865589847). This confirms compilation and packaging only; no in-game visual smoke test has been completed. This is not an installable Mod yet: it still lacks camera/update logic, active-column culling, 3D object dynamics, collision, player movement, rings/springs/barriers/exit gameplay, and save/return handling.
+
+
+## Source camera and visibility-culling reference
+
+The camera/culling reference now translates the original `Chaotix/BonusStage.txt` update order into a testable Python model. It preserves the source's signed `>> 7` camera movement, layer calculation from `FlipSign(worldzPos - player.zOffset)`, two-column rollover condition, and the strict active-column / six-layer culling predicate used for Blocks, Walls, and Rings. Dust Clouds are not included in that culling loop in the source.
+
+At the `ObjectStartup` pose (`currentColumn = 0`, `drawnLayer = 0`), the model counts **122, 91, 79, 33, and 79** active Block/Wall/Ring objects in Acts 1–5 respectively. These counts are only the first startup geometry-build window, before the first `ObjectUpdate` recomputes `currentLayer`; they do not prove the projected scene renders correctly.
+
+See `ChaotixBonus/CAMERA_CULLING_REFERENCE.md` and `ChaotixBonus/initial_culling_summary.json`. Run all reference tests with:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The source's `stage.updateBlocks = true` assignment in the column-wrap branch is commented out. The reference model records that quirk rather than silently changing the source; the S3AIR implementation must decide explicitly whether to preserve it or force a rebuild to avoid stale column geometry.

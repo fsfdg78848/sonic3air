@@ -1,6 +1,6 @@
 # Chaotix Bonus — RSDKv4 port status
 
-**Current phase: parser + static mesh export + CPU-projected reference frame + source texture bridge. Not yet playable.**
+**Current phase: parser + static mesh export + CPU-projected reference frame + source texture bridge + source-faithful camera/culling reference model. Not yet playable.**
 
 ## Per-Act data verified
 
@@ -53,3 +53,19 @@ The queue is capped at 32,768 triangles per frame. Textured mesh submission acce
 GitHub Actions run #204 completed successfully: source-layout check passed, Android Debug APK compilation succeeded, APK runtime asset verification passed, and ARM64 native libraries were verified. The APK was 95,171,871 bytes; artifact ID `17865589847` is available at https://github.com/fsfdg78848/sonic3air/actions/runs/51829931627/artifacts/17865589847. No in-game visual smoke test has yet been performed.
 
 This directory does **not** contain an installable S3AIR Mod ZIP or playable stage.
+
+
+## Camera and visibility-culling reference added
+
+A separate Python reference model now mirrors the original `BonusStage.txt` camera and culling equations:
+
+- World translation advances by `player.xvel/yvel/zvel >> 7`.
+- `currentLayer` is computed from the negated `worldzPos - player.zOffset` divided by `layerSpacing * 96`.
+- The two-column rollover uses `chunkCount = stage.height / 128 / 3` and the original `chunkCount * currentLayer > 255 - chunkCount` condition.
+- Blocks, Walls and Rings are active only inside the source half-open X-column interval and strict six-layer Y distance. Dust Clouds remain outside that culling loop.
+
+At the startup `Block_SetupBlocks()` pose (`currentColumn=0`, `drawnLayer=0`), the source predicate selects 122 / 91 / 79 / 33 / 79 objects for Acts 1–5. The full per-type totals are in `initial_culling_summary.json`.
+
+Six new tests pass for signed division, layer calculation, signed camera shifts, column boundaries, the strict Y cutoff, and column rollover. This is offline source-logic validation only; the camera has not yet been ported into a live S3AIR Lemon scene, and it does not validate 3D rendering, player movement, collision, or on-device visuals.
+
+**Important source quirk:** the source's explicit `stage.updateBlocks = true` line inside the column-wrap branch is commented out. The reference preserves this behavior; the S3AIR runtime port will need an explicit decision about forcing a geometry rebuild when the active column changes.
