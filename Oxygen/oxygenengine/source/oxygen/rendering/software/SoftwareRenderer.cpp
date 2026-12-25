@@ -299,6 +299,7 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 		case Geometry::Type::TEXTURED_MESH:
 		{
 			const TexturedMeshGeometry& mesh = static_cast<const TexturedMeshGeometry&>(geometry);
+			Bitmap& gameScreenBitmap = mGameScreenTexture.accessBitmap();
 			if (mesh.mTriangles.empty() || mesh.mTexture.getBitmap().empty())
 				break;
 
@@ -324,6 +325,7 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 		case Geometry::Type::VERTEX_COLOR_MESH:
 		{
 			const VertexColorMeshGeometry& mesh = static_cast<const VertexColorMeshGeometry&>(geometry);
+			Bitmap& gameScreenBitmap = mGameScreenTexture.accessBitmap();
 			if (mesh.mTriangles.empty())
 				break;
 
