@@ -1,5 +1,5 @@
 import unittest
-from diagnose_chaotix_visibility import trunc_div, visible
+from tools.diagnose_chaotix_visibility import trunc_div, visible
 
 class CullingYDiagnosticTests(unittest.TestCase):
     def obj(self, kind, x, y):
