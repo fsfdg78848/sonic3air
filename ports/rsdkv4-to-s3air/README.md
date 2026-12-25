@@ -31,3 +31,16 @@ S3AIR sample level mods map raw files through `rawdata/leveldata.json`, but thos
 
 ## Chunk descriptor decode (phase 2)
 The companion tool `tools/parse_rsdkv4_chunks.py` decodes the 3-byte entries in `128x128Tiles.bin` using the RSDKv4 loader's bit layout: visual plane, orientation, 10-bit tile index and two collision-path nibbles. In the supplied Chaotix Bonus acts, the referenced chunk IDs are `0` and `386–393`; each chunk is an 8 × 8 descriptor grid. This decoder outputs an intermediate RSDK map only, not S3AIR assets.
+
+## Static mesh export (phase 3)
+The tool `tools/export_chaotix_mesh.py` follows the source script's static vertex layout:
+- Block: 8 source corners expanded to 24 per-face vertices and 6 quads.
+- Wall: 4 vertices and 1 quad, with the source property-specific width/height multipliers.
+- Ring: 4 vertices and 1 quad.
+- Coordinates apply the source 16.16 shift, Y sign flip, 3x XY scale, 2304-unit wrap and layer-depth formula.
+
+Run:
+```sh
+python ports/rsdkv4-to-s3air/tools/export_chaotix_mesh.py /path/to/port.zip --out chaotix-mesh-summary.json --export-meshes chaotix-meshes
+```
+The per-Act mesh output is an intermediate geometry export. It does not include UVs, dynamic updates, collisions, camera projection or player controls.
