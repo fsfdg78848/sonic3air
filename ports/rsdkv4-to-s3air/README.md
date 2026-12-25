@@ -28,3 +28,6 @@ S3AIR sample level mods map raw files through `rawdata/leveldata.json`, but thos
 - Chaotix Bonus entry threshold is the user's requested `rings >= 150`; the supplied RSDK script's existing threshold is 30 and must be changed during porting.
 - The user wants the five Bonus Acts reachable and a return to the originating stage with player/checkpoint state restored.
 - Original source scripts and binary data are not copied into this repository. This workbench is analysis code and documentation, not an installable Mod ZIP or a playable port.
+
+## Chunk descriptor decode (phase 2)
+The companion tool `tools/parse_rsdkv4_chunks.py` decodes the 3-byte entries in `128x128Tiles.bin` using the RSDKv4 loader's bit layout: visual plane, orientation, 10-bit tile index and two collision-path nibbles. In the supplied Chaotix Bonus acts, the referenced chunk IDs are `0` and `386–393`; each chunk is an 8 × 8 descriptor grid. This decoder outputs an intermediate RSDK map only, not S3AIR assets.
