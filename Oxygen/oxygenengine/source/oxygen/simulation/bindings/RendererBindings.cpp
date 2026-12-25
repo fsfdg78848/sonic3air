@@ -796,13 +796,19 @@ namespace
 	}
 
 	void Renderer_drawTexturedTriangle(lemon::StringRef spriteKey,
-		float x0, float y0, float u0, float v0,
-		float x1, float y1, float u1, float v1,
-		float x2, float y2, float u2, float v2,
-		uint16 renderQueue)
+		float x0, float y0, float x1, float y1, float x2, float y2,
+		uint32 uv0, uint32 uv1, uint32 uv2, uint16 renderQueue)
 	{
 		if (!spriteKey.isValid())
 			return;
+
+		// UV pair encoding: high 16 bits = U, low 16 bits = V, both normalized to 0..65535.
+		const float u0 = (float)(uv0 >> 16) / 65535.0f;
+		const float v0 = (float)(uv0 & 0xffff) / 65535.0f;
+		const float u1 = (float)(uv1 >> 16) / 65535.0f;
+		const float v1 = (float)(uv1 & 0xffff) / 65535.0f;
+		const float u2 = (float)(uv2 >> 16) / 65535.0f;
+		const float v2 = (float)(uv2 & 0xffff) / 65535.0f;
 
 		const DrawerMeshVertex vertices[3] =
 		{
@@ -1485,7 +1491,7 @@ void RendererBindings::registerBindings(lemon::Module& module)
 			.setParameters("spriteTag", "px", "py");
 
 		builder.addNativeFunction("Renderer.drawTexturedTriangle", lemon::wrap(&Renderer_drawTexturedTriangle), defaultFlags)
-			.setParameters("spriteKey", "x0", "y0", "u0", "v0", "x1", "y1", "u1", "v1", "x2", "y2", "u2", "v2", "renderQueue");
+			.setParameters("spriteKey", "x0", "y0", "x1", "y1", "x2", "y2", "uv0", "uv1", "uv2", "renderQueue");
 
 		builder.addNativeFunction("Renderer.drawColorTriangle", lemon::wrap(&Renderer_drawColorTriangle), defaultFlags)
 			.setParameters("x0", "y0", "color0", "x1", "y1", "color1", "x2", "y2", "color2", "renderQueue");
