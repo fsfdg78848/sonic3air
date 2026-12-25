@@ -589,8 +589,7 @@ void VideoOut::renderGameScreen()
 	}
 	else
 	{
-		mQueuedTexturedMeshes.clear();
-		mQueuedColorMeshes.clear();
+		mQueuedMeshes.clear();
 		mQueuedMeshTriangleCount = 0;
 	}
 
