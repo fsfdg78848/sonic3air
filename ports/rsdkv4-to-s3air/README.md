@@ -98,3 +98,8 @@ The v0.9.3 Mod-only update adds a preview lifecycle latch:
 The recording's AAC track is non-silent, but its mixed audio does not establish a confident match to the source `BonusStage.ogg`; treat music playback as **not yet verified**. The recording also shows a large lattice-like wall/mesh entering the view. Its current status is an item for 3D visibility/occlusion review, not confirmed proof of a renderer defect.
 
 The v0.9.3 local package adds five preview-lifecycle unit tests. Combined helper + lifecycle tests: **9 passed**. Lemon has not yet been compiled or reloaded on-device. This phase changes Mod script/configuration only; no Android engine code or APK rebuild is involved.
+
+
+## Chaotix Bonus background palette v0.10
+
+Version 0.10 of the Android preview now pre-generates the source palette cycles from the user's local indexed GIF into 42 RGBA PNG variants. See `ChaotixBonus/BACKGROUND_PALETTE_REFERENCE.md` for the source rectangles, index ranges, rotation direction, and limits. The blue lattice texture in the center of the vortex is the original opaque 256×256 `Background.gif` frame, not a 3D Wall mesh.

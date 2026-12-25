@@ -101,3 +101,16 @@ The v0.9.3 smoke-test Mod adds explicit preview lifecycle state:
 The video contains a non-silent AAC stream, but the mix cannot confidently identify `BonusStage.ogg`; music therefore remains unverified. A large lattice-like mesh/wall enters the frame during the recording; it needs visibility, clipping and occlusion review before calling it a rendering defect.
 
 The v0.9.3 helper and lifecycle reference tests pass **10/10**. This also adds a regression test for the v0.9.2 interactive CLI print-path NameError; the fix was verified with the actual supplied archive, generating five RGBA PNGs and copying the OGG + loop-point registration into a temporary Mod folder. The Lemon script still needs actual in-game load verification. The preview remains separate from the playable five-Act port: it does not add Chaotix player physics, collision, checkpoint entry/return, or stage-state restoration. This update is Mod-only and does not require rebuilding the APK.
+
+
+## Background palette animation preview v0.10
+
+The v0.9.3 screen recording's lattice-like blue pattern was initially suspected to be a large Wall mesh. Inspection of the source GIF and the exact crop used by `Background.txt` proves it is the intended fully opaque 256×256 center frame (source rectangle `(0,512)-(256,768)`) visible through the vortex's transparent center. It is not evidence of an OpenGL/SoftwareRenderer wireframe defect.
+
+The v0.10 Mod package restores three source palette rotations through locally generated RGBA variants:
+- Main vortex indexes 225–236: 12 variants, one step every 20 preview frames.
+- Center frame indexes 209–220: 12 variants, one step every 16 frames.
+- Particle indexes 241–246: 6 variants, one step every 40 frames.
+- Palette index 0 stays transparent. 42 PNG variants are generated from the user's own local `port.zip`; the release archive contains source/config only.
+
+Sixteen unit tests pass, covering these rotations, palette wrap, RGBA crop sizes/alpha, audio registration, CLI output, and preview lifecycle. The source slow palette fade 225–240 and `player.zvel`-driven reverse direction remain unimplemented. The Lemon script still needs an in-game Android load test. This does not yet implement the five Act meshes, active-object 3D renderer, collision, player movement or the >=150-ring checkpoint entry.
