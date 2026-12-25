@@ -84,3 +84,20 @@ The user's on-device v0.8.1 screenshot confirmed that cropped PNG textures rende
 Music integration uses the supported S3AIR Mod `audio/audio_replacements.json` registration path. The custom key is `chaotix_bonus_stage`, registered as `Music` with loop start `1400469` samples, and Lemon starts it with `Audio.playAudio(key, 0x00)`. The Mod's audio option is opt-in; when switched off, it restarts the previously active channel-0 key from the beginning because the current script API does not restore the exact prior playback position.
 
 The v0.9.2 archive contains code/configuration only, not the game's original sprite/audio media. `tools/prepare_mod_assets.py` locally crops the user's own `port.zip` frames and optionally copies their OGG into the local Mod folder. Four Python helper tests pass; the Lemon script has not yet been compiled/loaded in-game. No APK rebuild is required for this Mod-only phase because no engine or Android build files were changed.
+
+
+## On-device recording findings and preview lifecycle fix (v0.9.3)
+
+A 19.7-second Android screen recording shows the vortex background and orbit particles visible in-game, while also remaining visible over the S3AIR main menu and a later ordinary level. This is explained by the v0.9.2 global post-update hook and persistent option values; it is not evidence that the background object is correctly scoped to a Chaotix scene.
+
+The v0.9.3 smoke-test Mod adds explicit preview lifecycle state:
+- Arm only in `Game.isNormalGame()`.
+- Capture `global.zone_act` when the preview starts.
+- Deactivate and block re-arming on main-menu entry or any zone/act change.
+- Require both preview options to be off before re-arming in another level.
+- Stop the Chaotix audio key on scene exit only if that key still owns channel 0; do not restore the previous stage's music over the menu/new-stage soundtrack.
+- When manually disabling music in the same stage, restore the previous channel-0 key from its beginning, not its prior playback position.
+
+The video contains a non-silent AAC stream, but the mix cannot confidently identify `BonusStage.ogg`; music therefore remains unverified. A large lattice-like mesh/wall enters the frame during the recording; it needs visibility, clipping and occlusion review before calling it a rendering defect.
+
+The v0.9.3 helper and lifecycle reference tests pass **9/9**. The Lemon script still needs actual in-game load verification. The preview remains separate from the playable five-Act port: it does not add Chaotix player physics, collision, checkpoint entry/return, or stage-state restoration. This update is Mod-only and does not require rebuilding the APK.

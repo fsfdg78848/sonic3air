@@ -82,3 +82,19 @@ A source-only Android Mod setup package is available at the downloadable source-
 The Mod preview draws the 512×376 background frame, 256×256 center frame, and five 8-sprite orbit bands (40 orbit sprites total): 42 textured quads / 84 triangles each frame. Music uses the custom audio key `chaotix_bonus_stage`, the S3AIR music context `0x00`, and the source loop point `1400469` samples.
 
 This is still a renderer/audio smoke test, not a playable Bonus Stage. The stand-alone animation uses a fixed per-frame step instead of the source `player.zvel` driver; palette rotation/fade is not implemented. Four helper unit tests pass and the helper was exercised against the supplied archive. The Lemon script still requires an in-game load and audio-switching test on the phone.
+
+
+## On-device recording follow-up — smoke test v0.9.3
+
+The 19.7-second Android recording confirms that the Chaotix-style vortex background and orbit particles appear in-game. It also shows the preview leaking into the main menu and a later ordinary level. This matches the prior global `post-update-hook`: the setting remained enabled across scene changes.
+
+The v0.9.3 Mod-only update adds a preview lifecycle latch:
+- It arms only while `Game.isNormalGame()` is true.
+- It records `global.zone_act` and deactivates when the game leaves normal gameplay or the zone/act changes.
+- After deactivation, both preview options must be switched off before the preview can arm again in another level.
+- On a scene transition it stops only the Chaotix music key if that key is still playing; it does not restore an old level track over the menu/new level music.
+- Turning the music option off in the same level still restarts the previously active channel-0 key from the beginning; exact playback position is not captured.
+
+The recording's AAC track is non-silent, but its mixed audio does not establish a confident match to the source `BonusStage.ogg`; treat music playback as **not yet verified**. The recording also shows a large lattice-like wall/mesh entering the view. Its current status is an item for 3D visibility/occlusion review, not confirmed proof of a renderer defect.
+
+The v0.9.3 local package adds five preview-lifecycle unit tests. Combined helper + lifecycle tests: **9 passed**. Lemon has not yet been compiled or reloaded on-device. This phase changes Mod script/configuration only; no Android engine code or APK rebuild is involved.
