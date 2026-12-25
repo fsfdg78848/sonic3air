@@ -108,3 +108,10 @@ Version 0.10 of the Android preview now pre-generates the source palette cycles 
 ## Camera/culling coordinate investigation
 
 A new first-update diagnostic found a Y-axis convention mismatch between the literal Block/Wall/Ring culling expression and the Y sign used by the source vertex setup. See `ChaotixBonus/CAMERA_CULLING_Y_AXIS_DIAGNOSTIC.md`. The corrected geometry-Y counts are recorded as a candidate only and are not yet used in a live runtime.
+
+
+## v0.10 palette preview and camera diagnostic
+
+The standalone v0.10 preview package generates 42 palette-aware PNG variants locally (main vortex 12, center texture 12, three particle sheets × 6). Its package tests pass **18/18**; the helper was executed against the supplied port.zip to verify frame sizes, transparency, and local BonusStage.ogg registration. The preview restores the three discrete palette rotations, but not the slow palette fade or player.zvel-driven reverse direction. The Lemon script still requires in-game loading on Android.
+
+A reproducible offline camera Y-axis diagnostic is now available as `tools/diagnose_chaotix_visibility.py`; its four tests compare the literal object-Y culling with the geometry-Y candidate. Do not treat the candidate as a final runtime fix until it is checked against a running RSDKv4 scene.
