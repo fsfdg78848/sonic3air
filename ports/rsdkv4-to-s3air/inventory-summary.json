@@ -84,6 +84,49 @@
         "a": 3,
         "b": 3
       }
+    },
+    "static_mesh_export": {
+      "mesh_objects_total": 4154,
+      "vertices_total": 55796,
+      "faces_total": 13949,
+      "acts": {
+        "Act1": {
+          "meshes": 1014,
+          "vertices": 16676,
+          "faces": 4169
+        },
+        "Act2": {
+          "meshes": 1006,
+          "vertices": 16484,
+          "faces": 4121
+        },
+        "Act3": {
+          "meshes": 1018,
+          "vertices": 9632,
+          "faces": 2408
+        },
+        "Act4": {
+          "meshes": 420,
+          "vertices": 6600,
+          "faces": 1650
+        },
+        "Act5": {
+          "meshes": 696,
+          "vertices": 6404,
+          "faces": 1601
+        }
+      },
+      "exported_geometry": [
+        "Block: 6 quads / 24 face-split vertices",
+        "Wall: 1 quad / 4 vertices",
+        "Ring: 1 quad / 4 vertices"
+      ],
+      "not_exported": [
+        "UVs and exact colors",
+        "camera projection/depth sort",
+        "dynamic updates and culling",
+        "collision and player physics"
+      ]
     }
   },
   "compatibility": [
@@ -93,6 +136,7 @@
   ],
   "tools": [
     "tools/parse_rsdkv4_act.py",
-    "tools/parse_rsdkv4_chunks.py"
+    "tools/parse_rsdkv4_chunks.py",
+    "tools/export_chaotix_mesh.py"
   ]
 }
