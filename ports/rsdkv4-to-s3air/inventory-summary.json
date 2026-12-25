@@ -1,0 +1,73 @@
+{
+  "format": "S3AIR-RSDKv4-port-inventory-summary-v2",
+  "correction": "RSDKv4, not RSDKv5",
+  "chaotix_bonus": {
+    "acts": 5,
+    "foreground_grid": {
+      "width": 12,
+      "height": 252,
+      "cells": 3024
+    },
+    "object_counts": {
+      "Act1": 1017,
+      "Act2": 1009,
+      "Act3": 1021,
+      "Act4": 423,
+      "Act5": 699
+    },
+    "stage_object_ids": [
+      {
+        "id": 1,
+        "name": "Bonus Stage",
+        "script": "Chaotix/BonusStage.txt"
+      },
+      {
+        "id": 2,
+        "name": "Dust Cloud",
+        "script": "Chaotix/DustCloud.txt"
+      },
+      {
+        "id": 3,
+        "name": "Block",
+        "script": "Chaotix/Block.txt"
+      },
+      {
+        "id": 4,
+        "name": "Ring",
+        "script": "Chaotix/Ring.txt"
+      },
+      {
+        "id": 5,
+        "name": "Wall",
+        "script": "Chaotix/Wall.txt"
+      },
+      {
+        "id": 6,
+        "name": "HUD",
+        "script": "Chaotix/HUD.txt"
+      },
+      {
+        "id": 7,
+        "name": "Background",
+        "script": "Chaotix/Background.txt"
+      }
+    ],
+    "chunk_graphics": {
+      "file": "128x128Tiles.bin",
+      "bytes": 98304,
+      "descriptor_bytes": 3,
+      "descriptor_count": 32768,
+      "groups_of_64_descriptors": 512
+    },
+    "entry_requirement": {
+      "user_requested_rings": 150,
+      "source_script_threshold": 30,
+      "port_uses_user_requirement": true
+    }
+  },
+  "compatibility": [
+    "RSDKv4 Act maps and objects are parsed by the included tool.",
+    "The parser does not emit S3AIR-compatible rawdata binaries.",
+    "The 3D scene/object runtime still requires conversion or a native renderer extension."
+  ]
+}
