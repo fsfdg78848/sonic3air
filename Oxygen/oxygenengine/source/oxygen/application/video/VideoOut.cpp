@@ -18,6 +18,8 @@
 #include "oxygen/rendering/software/SoftwareRenderer.h"
 #include "oxygen/rendering/parts/RenderParts.h"
 #include "oxygen/resources/FontCollection.h"
+#include "oxygen/resources/SpriteCollection.h"
+#include "oxygen/rendering/sprite/ComponentSprite.h"
 #include "oxygen/simulation/EmulatorInterface.h"
 #include "oxygen/simulation/LogDisplay.h"
 #include "oxygen/simulation/Simulation.h"
@@ -62,6 +64,8 @@ void VideoOut::shutdown()
 
 void VideoOut::reset()
 {
+	mQueuedTexturedMeshes.clear();
+	mQueuedColorMeshes.clear();
 	mRenderParts->reset();
 	mActiveRenderer->reset();
 
@@ -75,6 +79,7 @@ void VideoOut::handleActiveModsChanged()
 {
 	// Better reset everything, as sprite references might have become invalid and should be removed
 	reset();
+	mMeshTextureCache.clear();
 }
 
 void VideoOut::createRenderer(bool reset)
@@ -138,6 +143,58 @@ void VideoOut::setScreenSize(uint32 width, uint32 height)
 	// Render game screen again (this is particularly needed when switching from in-game Options back to the Pause Menu)
 	mRequireGameScreenUpdate = true;
 }
+
+void VideoOut::queueTexturedTriangle(uint64 spriteKey, const DrawerMeshVertex vertices[3], uint16 renderQueue)
+{
+	if (mQueuedTexturedMeshes.empty() || mQueuedTexturedMeshes.back().mSpriteKey != spriteKey || mQueuedTexturedMeshes.back().mRenderQueue != renderQueue)
+	{
+		QueuedTexturedMesh& mesh = vectorAdd(mQueuedTexturedMeshes);
+		mesh.mSpriteKey = spriteKey;
+		mesh.mRenderQueue = renderQueue;
+	}
+	std::vector<DrawerMeshVertex>& target = mQueuedTexturedMeshes.back().mVertices;
+	target.insert(target.end(), vertices, vertices + 3);
+}
+
+void VideoOut::queueColorTriangle(const DrawerMeshVertex_P2_C4 vertices[3], uint16 renderQueue)
+{
+	if (mQueuedColorMeshes.empty() || mQueuedColorMeshes.back().mRenderQueue != renderQueue)
+	{
+		QueuedColorMesh& mesh = vectorAdd(mQueuedColorMeshes);
+		mesh.mRenderQueue = renderQueue;
+	}
+	std::vector<DrawerMeshVertex_P2_C4>& target = mQueuedColorMeshes.back().mVertices;
+	target.insert(target.end(), vertices, vertices + 3);
+}
+
+DrawerTexture* VideoOut::getComponentSpriteTexture(uint64 spriteKey)
+{
+	SpriteCollection& sprites = SpriteCollection::instance();
+	if (!sprites.hasSprite(spriteKey))
+		return nullptr;
+
+	const SpriteCollection::Item* item = sprites.getSprite(spriteKey);
+	if (nullptr == item || !item->mUsesComponentSprite || nullptr == item->mSprite)
+		return nullptr;
+
+	const ComponentSprite& sprite = *static_cast<const ComponentSprite*>(item->mSprite);
+	const Bitmap& bitmap = sprite.getBitmap();
+	if (bitmap.empty())
+		return nullptr;
+
+	MeshTextureCacheEntry& cache = mMeshTextureCache[spriteKey];
+	if (nullptr == cache.mTexture)
+		cache.mTexture = std::make_unique<DrawerTexture>();
+
+	if (cache.mSourceChangeCounter != item->mChangeCounter || cache.mTexture->getSize() != bitmap.getSize())
+	{
+		cache.mTexture->accessBitmap().copy(bitmap);
+		cache.mTexture->bitmapUpdated();
+		cache.mSourceChangeCounter = item->mChangeCounter;
+	}
+	return cache.mTexture.get();
+}
+
 
 Vec2i VideoOut::getInterpolatedWorldSpaceOffset() const
 {
@@ -457,6 +514,30 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 			}
 		}
 	}
+
+	// Add script-submitted textured and vertex-color triangle meshes.
+	for (const QueuedTexturedMesh& mesh : mQueuedTexturedMeshes)
+	{
+		DrawerTexture* texture = getComponentSpriteTexture(mesh.mSpriteKey);
+		if (nullptr == texture || mesh.mVertices.empty())
+			continue;
+
+		TexturedMeshGeometry& geometry = mGeometryFactory.createTexturedMeshGeometry(*texture, mesh.mVertices);
+		geometry.mRenderQueue = mesh.mRenderQueue;
+		geometries.push_back(&geometry);
+	}
+
+	for (const QueuedColorMesh& mesh : mQueuedColorMeshes)
+	{
+		if (mesh.mVertices.empty())
+			continue;
+
+		VertexColorMeshGeometry& geometry = mGeometryFactory.createVertexColorMeshGeometry(mesh.mVertices);
+		geometry.mRenderQueue = mesh.mRenderQueue;
+		geometries.push_back(&geometry);
+	}
+	mQueuedTexturedMeshes.clear();
+	mQueuedColorMeshes.clear();
 
 	// Insert blur effect geometry at the right position
 	if (Configuration::instance().mBackgroundBlur > 0)
