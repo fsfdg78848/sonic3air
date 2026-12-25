@@ -14,7 +14,7 @@ function void TriangleMeshSmoke.postUpdate()
 For the textured path, define a PNG ComponentSprite key (for example `TriangleMeshSmoke.Texture`) in the mod's sprite JSON and add the PNG under the mod's `sprites/` folder. Then call:
 
 ```lemon
-Renderer.drawTexturedTriangle("TriangleMeshSmoke.Texture", 40.0f, 40.0f, 0.0f, 0.0f, 120.0f, 40.0f, 1.0f, 0.0f, 80.0f, 120.0f, 0.5f, 1.0f, 0x7000)
+Renderer.drawTexturedTriangle("TriangleMeshSmoke.Texture", 40.0f, 40.0f, 120.0f, 40.0f, 80.0f, 120.0f, 0x00000000, 0xffff0000, 0x8000ffff, 0x7000)
 ```
 
 Each UV pair is packed into a 32-bit value: high 16 bits are U and low 16 bits are V (0..65535 maps to 0..1). Calls are collected for the current frame and sorted with the usual Geometry render queue. This test checks rendering only; it does not exercise Chaotix camera, object logic or collision. Palette-based GIF/BMP sprite keys are not supported by this initial textured mesh bridge.
