@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include <memory>
+#include <unordered_map>
+
 #include "oxygen/drawing/DrawerTexture.h"
 #include "oxygen/rendering/Geometry.h"
 
@@ -70,6 +73,10 @@ public:
 	inline DrawerTexture& getGameScreenTexture()  { return mGameScreenTexture; }
 	void getScreenshot(Bitmap& outBitmap);
 
+	// Script-submitted 2D mesh triangles, collected into the current game frame.
+	void queueTexturedTriangle(uint64 spriteKey, const DrawerMeshVertex vertices[3], uint16 renderQueue);
+	void queueColorTriangle(const DrawerMeshVertex_P2_C4 vertices[3], uint16 renderQueue);
+
 private:
 	void clearGeometries();
 	void collectGeometries(std::vector<Geometry*>& geometries);
@@ -83,6 +90,27 @@ private:
 		INSIDE_FRAME,		// Currently inside a frame simulation
 		FRAME_READY			// Last frame was completed, waiting to be rendered
 	};
+
+	struct QueuedTexturedMesh
+	{
+		uint64 mSpriteKey = 0;
+		uint16 mRenderQueue = 0;
+		std::vector<DrawerMeshVertex> mVertices;
+	};
+
+	struct QueuedColorMesh
+	{
+		uint16 mRenderQueue = 0;
+		std::vector<DrawerMeshVertex_P2_C4> mVertices;
+	};
+
+	struct MeshTextureCacheEntry
+	{
+		std::unique_ptr<DrawerTexture> mTexture;
+		uint32 mSourceChangeCounter = 0xffffffff;
+	};
+
+	DrawerTexture* getComponentSpriteTexture(uint64 spriteKey);
 
 	struct FrameInterpolation
 	{
@@ -112,6 +140,9 @@ private:
 
 	std::vector<Geometry*> mGeometries;
 	GeometryFactory mGeometryFactory;
+	std::vector<QueuedTexturedMesh> mQueuedTexturedMeshes;
+	std::vector<QueuedColorMesh> mQueuedColorMeshes;
+	std::unordered_map<uint64, MeshTextureCacheEntry> mMeshTextureCache;
 
 	bool mDebugDrawRenderingRequested = false;
 	bool mPreviouslyHadNewRenderItems = false;
