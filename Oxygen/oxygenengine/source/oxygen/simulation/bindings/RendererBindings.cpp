@@ -795,6 +795,39 @@ namespace
 		RenderParts::instance().getPaletteManager().setGlobalComponentTint(tintColor, addedColor);
 	}
 
+	void Renderer_drawTexturedTriangle(lemon::StringRef spriteKey,
+		float x0, float y0, float u0, float v0,
+		float x1, float y1, float u1, float v1,
+		float x2, float y2, float u2, float v2,
+		uint16 renderQueue)
+	{
+		if (!spriteKey.isValid())
+			return;
+
+		const DrawerMeshVertex vertices[3] =
+		{
+			{ Vec2f(x0, y0), Vec2f(u0, v0) },
+			{ Vec2f(x1, y1), Vec2f(u1, v1) },
+			{ Vec2f(x2, y2), Vec2f(u2, v2) }
+		};
+		VideoOut::instance().queueTexturedTriangle(spriteKey.getHash(), vertices, renderQueue);
+	}
+
+	void Renderer_drawColorTriangle(
+		float x0, float y0, uint32 color0,
+		float x1, float y1, uint32 color1,
+		float x2, float y2, uint32 color2,
+		uint16 renderQueue)
+	{
+		const DrawerMeshVertex_P2_C4 vertices[3] =
+		{
+			{ Vec2f(x0, y0), Color::fromRGBA32(color0) },
+			{ Vec2f(x1, y1), Color::fromRGBA32(color1) },
+			{ Vec2f(x2, y2), Color::fromRGBA32(color2) }
+		};
+		VideoOut::instance().queueColorTriangle(vertices, renderQueue);
+	}
+
 	void Renderer_drawRect(int32 px, int32 py, int32 width, int32 height, uint32 color, uint16 renderQueue, bool useWorldSpace)
 	{
 		RenderParts::instance().getSpriteManager().addRectangle(Recti(px, py, width, height), Color::fromRGBA32(color), renderQueue, useWorldSpace ? SpacesManager::Space::WORLD : SpacesManager::Space::SCREEN, false);
@@ -1450,6 +1483,12 @@ void RendererBindings::registerBindings(lemon::Module& module)
 
 		builder.addNativeFunction("Renderer.setSpriteTagWithPosition", lemon::wrap(&Renderer_setSpriteTagWithPosition), defaultFlags)
 			.setParameters("spriteTag", "px", "py");
+
+		builder.addNativeFunction("Renderer.drawTexturedTriangle", lemon::wrap(&Renderer_drawTexturedTriangle), defaultFlags)
+			.setParameters("spriteKey", "x0", "y0", "u0", "v0", "x1", "y1", "u1", "v1", "x2", "y2", "u2", "v2", "renderQueue");
+
+		builder.addNativeFunction("Renderer.drawColorTriangle", lemon::wrap(&Renderer_drawColorTriangle), defaultFlags)
+			.setParameters("x0", "y0", "color0", "x1", "y1", "color1", "x2", "y2", "color2", "renderQueue");
 
 		builder.addNativeFunction("Renderer.drawRect", lemon::wrap(&Renderer_drawRect), defaultFlags)
 			.setParameters("px", "py", "width", "height", "color", "renderQueue", "useWorldSpace");
