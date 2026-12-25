@@ -123,3 +123,10 @@ A separate parser was run on the supplied archive. Source ObjectStartup values a
 This strongly indicates a source coordinate-convention mismatch. It has **not** been treated as a verified fix: the geometry-Y candidate is isolated in an offline diagnostic and must be checked against an original RSDKv4 running scene or the future S3AIR converted scene before going into the live culler. The previous startup counts (122 / 91 / 79 / 33 / 79) remain counts for the initial setup call before the first update, not for the first updated camera state.
 
 The recording's blue lattice-like patch is separately identified as the opaque 256×256 center texture from Background.gif, not a wall mesh.
+
+
+## v0.10 package and diagnostic validation
+
+The standalone Mod package v0.10 locally prepares 42 RGBA PNG palette variants from the user's indexed Background.gif: 12 main-frame variants for indexes 225–236, 12 center-frame variants for 209–220, and six variants for each of the three particle frames for indexes 241–246. The local helper was run against the supplied port.zip; it generated the PNGs and copied BonusStage.ogg with LoopStart 1400469. The package unit suite passes **18/18**. This validates the Python resource generation and static sprite-key references only; it does not compile the Lemon script or verify runtime audio/visual behavior.
+
+The new `tools/diagnose_chaotix_visibility.py` compares both culling Y conventions from the actual Act binaries. Its four focused tests are intended to run with the existing tool suite. The geometry-Y result remains a candidate correction, not a final live culling implementation.
