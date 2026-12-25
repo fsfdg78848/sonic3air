@@ -1,0 +1,79 @@
+{
+  "format": "S3AIR-RSDK-port-inventory-summary-v1",
+  "inputs": {
+    "mod_archive": {
+      "name": "port.zip",
+      "bytes": 36689002,
+      "entries": 186
+    },
+    "base_archive": {
+      "name": "v4.zip",
+      "bytes": 87522893,
+      "entries": 2
+    },
+    "basepacks": [
+      {
+        "name": "Data.rsdk",
+        "bytes": 39676948,
+        "magic": "RSDKvBk",
+        "sha256": "59760e72c1c75cbe916c988e391a752ab887d4bd3098f95b0e0151e777898ba4"
+      },
+      {
+        "name": "Data.s2mrsdk",
+        "bytes": 47845945,
+        "magic": "RSDKvB\\xe4",
+        "sha256": "7476a3287a98344bf867f98632874d7cf6010057d2e5b18685e0704090241ce5"
+      }
+    ]
+  },
+  "mods": {
+    "chaotix_bonus": {
+      "acts": 5,
+      "custom_scripts": [
+        "Background",
+        "Block",
+        "BonusEntry",
+        "BonusStage",
+        "DustCloud",
+        "HUD",
+        "Ring",
+        "Wall",
+        "Global/LampPost"
+      ]
+    },
+    "strange_dream_world": {
+      "zones": {
+        "Zone01": {
+          "name": "GHZ",
+          "acts": 3
+        },
+        "Zone02": {
+          "name": "MZ",
+          "acts": 3
+        },
+        "Zone04": {
+          "name": "LZ",
+          "acts": 4
+        },
+        "Zone05": {
+          "name": "SLZ",
+          "acts": 3
+        }
+      },
+      "title_stages": 1,
+      "special_stages": 8,
+      "script_overrides": [
+        "Players/PlayerObject.txt",
+        "Players/Player2Object.txt",
+        "Players/TailsObject.txt",
+        "Title/Logo.txt",
+        "MZ/UFO.txt"
+      ]
+    }
+  },
+  "compatibility": [
+    "RSDK Act*.bin and StageConfig.bin are not S3AIR sample-level rawdata formats.",
+    "RSDK object scripts require behavior rewrites; they are not LemonScript.",
+    "The RSDKvB base packs are runtime containers, not S3AIR level data."
+  ]
+}
