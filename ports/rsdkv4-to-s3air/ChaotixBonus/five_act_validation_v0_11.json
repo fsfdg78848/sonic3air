@@ -1,0 +1,209 @@
+{
+  "format": "ChaotixBonus-five-act-runtime-reference-v0.11",
+  "source_archive": "port.zip",
+  "camera_start": {
+    "world_x": 2304,
+    "world_y": -2304,
+    "world_z": 8000,
+    "player_z_offset": 380,
+    "layer_spacing": 6,
+    "first_updated_layer": -13,
+    "culling_y": "candidate geometry-space sign: -(objectY >> 16)"
+  },
+  "acts": {
+    "1": {
+      "stage_size": [
+        2304,
+        2304
+      ],
+      "active_by_type": {
+        "Block": 155,
+        "Wall": 17,
+        "Ring": 0
+      },
+      "visible_total": 172,
+      "projected_faces": 786,
+      "triangles": 1572,
+      "near_plane_skips": 0,
+      "screen_bounds": {
+        "min_x": 138,
+        "max_x": 184,
+        "min_y": 97,
+        "max_y": 141
+      },
+      "after_120_frames": {
+        "camera": [
+          1890,
+          -2546,
+          5234
+        ],
+        "current_layer": -8,
+        "active_objects": 122,
+        "rings": 18,
+        "score": 0,
+        "xvel": 0,
+        "yvel": 1200,
+        "zvel": -3520,
+        "interactions_last_frame": []
+      }
+    },
+    "2": {
+      "stage_size": [
+        1536,
+        1536
+      ],
+      "active_by_type": {
+        "Block": 85,
+        "Wall": 7,
+        "Ring": 19
+      },
+      "visible_total": 111,
+      "projected_faces": 449,
+      "triangles": 898,
+      "near_plane_skips": 0,
+      "screen_bounds": {
+        "min_x": 146,
+        "max_x": 172,
+        "min_y": 106,
+        "max_y": 132
+      },
+      "after_120_frames": {
+        "camera": [
+          1890,
+          -2546,
+          5234
+        ],
+        "current_layer": -8,
+        "active_objects": 91,
+        "rings": 18,
+        "score": 0,
+        "xvel": 0,
+        "yvel": 1200,
+        "zvel": -3520,
+        "interactions_last_frame": []
+      }
+    },
+    "3": {
+      "stage_size": [
+        2304,
+        2304
+      ],
+      "active_by_type": {
+        "Block": 24,
+        "Wall": 8,
+        "Ring": 22
+      },
+      "visible_total": 54,
+      "projected_faces": 150,
+      "triangles": 300,
+      "near_plane_skips": 0,
+      "screen_bounds": {
+        "min_x": 140,
+        "max_x": 176,
+        "min_y": 100,
+        "max_y": 136
+      },
+      "after_120_frames": {
+        "camera": [
+          1890,
+          -2546,
+          5234
+        ],
+        "current_layer": -8,
+        "active_objects": 79,
+        "rings": 18,
+        "score": 0,
+        "xvel": 0,
+        "yvel": 1200,
+        "zvel": -3520,
+        "interactions_last_frame": []
+      }
+    },
+    "4": {
+      "stage_size": [
+        1536,
+        1536
+      ],
+      "active_by_type": {
+        "Block": 18,
+        "Wall": 20,
+        "Ring": 50
+      },
+      "visible_total": 88,
+      "projected_faces": 160,
+      "triangles": 320,
+      "near_plane_skips": 0,
+      "screen_bounds": {
+        "min_x": 148,
+        "max_x": 179,
+        "min_y": 104,
+        "max_y": 134
+      },
+      "after_120_frames": {
+        "camera": [
+          1890,
+          -2546,
+          5234
+        ],
+        "current_layer": -8,
+        "active_objects": 33,
+        "rings": 18,
+        "score": 0,
+        "xvel": 0,
+        "yvel": 1200,
+        "zvel": -3520,
+        "interactions_last_frame": []
+      }
+    },
+    "5": {
+      "stage_size": [
+        2304,
+        2304
+      ],
+      "active_by_type": {
+        "Block": 24,
+        "Wall": 8,
+        "Ring": 22
+      },
+      "visible_total": 54,
+      "projected_faces": 150,
+      "triangles": 300,
+      "near_plane_skips": 0,
+      "screen_bounds": {
+        "min_x": 144,
+        "max_x": 177,
+        "min_y": 100,
+        "max_y": 136
+      },
+      "after_120_frames": {
+        "camera": [
+          1890,
+          -2546,
+          5234
+        ],
+        "current_layer": -8,
+        "active_objects": 79,
+        "rings": 18,
+        "score": 0,
+        "xvel": 0,
+        "yvel": 1200,
+        "zvel": -3520,
+        "interactions_last_frame": []
+      }
+    }
+  },
+  "runtime_sample": {
+    "frames": 120,
+    "input_sequence": "up 40f, right 40f, down 40f",
+    "note": "offline reference model; not a Lemon runtime or on-device capture"
+  },
+  "tests_passed": 26,
+  "limitations": [
+    "geometry-space Y culling is an unverified candidate",
+    "Lemon is not compiled or loaded in the Android app",
+    "whole-object depth sorting in Lemon, per-face sorting only in Python reference",
+    "approximate AABB collisions",
+    "no normal-stage >=150-ring checkpoint hook yet",
+    "returns to Act Select rather than restoring a running normal stage"
+  ]
+}

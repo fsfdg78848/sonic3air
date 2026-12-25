@@ -115,3 +115,8 @@ A new first-update diagnostic found a Y-axis convention mismatch between the lit
 The standalone v0.10 preview package generates 42 palette-aware PNG variants locally (main vortex 12, center texture 12, three particle sheets × 6). Its package tests pass **18/18**; the helper was executed against the supplied port.zip to verify frame sizes, transparency, and local BonusStage.ogg registration. The preview restores the three discrete palette rotations, but not the slow palette fade or player.zvel-driven reverse direction. The Lemon script still requires in-game loading on Android.
 
 A reproducible offline camera Y-axis diagnostic is now available as `tools/diagnose_chaotix_visibility.py`; its four tests compare the literal object-Y culling with the geometry-Y candidate. Do not treat the candidate as a final runtime fix until it is checked against a running RSDKv4 scene.
+
+
+## Chaotix Bonus five-Act Mod prototype v0.11
+
+The v0.11 source-only Mod adds a fifth-zone Act Select entry, five-Act raw-data preparation, a candidate geometry-space Y culler, perspective scene rendering, a first player/collision implementation, and animated vortex/orbit background. See `ChaotixBonus/FIVE_ACT_PORT_V0_11.md` and `ChaotixBonus/five_act_validation_v0_11.json` for measured results and limitations. The offline tests pass **26/26**. Lemon has not been compiled or loaded on-device, so this is an experimental integration package rather than a verified playable release.

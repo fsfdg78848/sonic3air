@@ -130,3 +130,14 @@ The recording's blue lattice-like patch is separately identified as the opaque 2
 The standalone Mod package v0.10 locally prepares 42 RGBA PNG palette variants from the user's indexed Background.gif: 12 main-frame variants for indexes 225–236, 12 center-frame variants for 209–220, and six variants for each of the three particle frames for indexes 241–246. The local helper was run against the supplied port.zip; it generated the PNGs and copied BonusStage.ogg with LoopStart 1400469. The package unit suite passes **18/18**. This validates the Python resource generation and static sprite-key references only; it does not compile the Lemon script or verify runtime audio/visual behavior.
 
 The new `tools/diagnose_chaotix_visibility.py` compares both culling Y conventions from the actual Act binaries. Its four focused tests are intended to run with the existing tool suite. The geometry-Y result remains a candidate correction, not a final live culling implementation.
+
+
+## Five-Act Act Select + dynamic scene prototype v0.11
+
+A source-only Mod template is available as the experimental v0.11 five-Act package. It appends Chaotix Bonus to Act Select with five Act choices and dispatches custom IDs `0x7e00`–`0x7e04` through an independent call frame. Existing S3AIR zones continue through the base Act Select handler. The custom scene returns to Act Select.
+
+The local asset converter reads the user's own `port.zip`; creates five Act raw-data files, Display/preview PNGs, 42 palette-cycle PNGs, five orbit bands (40 particles), and optionally the original BonusStage.ogg plus loop registration. No original GIF/OGG or generated binary scene data is bundled in the source ZIP.
+
+With the candidate geometry-space Y sign, measured active Block/Wall/Ring counts are 172 / 111 / 54 / 88 / 54 for Acts 1–5. The offline perspective model produces 786 / 449 / 150 / 160 / 150 projected faces, with zero near-plane skips in the initial pose. A 120-frame movement/camera sample ran for all five Acts. The Lemon prototype adds directional controls, gravity, animation, object interactions and approximate AABB collision.
+
+**Validation:** 26 offline Python tests pass; the local helper was executed against the supplied archive, the Mod ZIP passed CRC validation, and original source media was excluded. Lemon compilation and Android in-game loading have not been performed. The Y-axis correction remains a candidate, collision remains approximate, whole-object sorting is used by Lemon, and the normal-stage >=150-ring checkpoint hook is not yet implemented. See `ChaotixBonus/FIVE_ACT_PORT_V0_11.md` and `ChaotixBonus/five_act_validation_v0_11.json`.
