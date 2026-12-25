@@ -1,6 +1,6 @@
 {
   "format": "S3AIR-RSDKv4-port-inventory-summary-v2",
-  "correction": "RSDKv4, not RSDKv5",
+  "correction": "RSDKv4 (not RSDKv5)",
   "chaotix_bonus": {
     "acts": 5,
     "foreground_grid": {
@@ -115,28 +115,169 @@
           "vertices": 6404,
           "faces": 1601
         }
-      },
-      "exported_geometry": [
-        "Block: 6 quads / 24 face-split vertices",
-        "Wall: 1 quad / 4 vertices",
-        "Ring: 1 quad / 4 vertices"
+      }
+    },
+    "stage_dimensions_by_act": {
+      "Act1": [
+        2304,
+        2304
       ],
-      "not_exported": [
-        "UVs and exact colors",
-        "camera projection/depth sort",
-        "dynamic updates and culling",
-        "collision and player physics"
+      "Act2": [
+        1536,
+        1536
+      ],
+      "Act3": [
+        2304,
+        2304
+      ],
+      "Act4": [
+        1536,
+        1536
+      ],
+      "Act5": [
+        2304,
+        2304
       ]
+    },
+    "projected_reference_frame": {
+      "format": "ChaotixBonus-projected-frame-summary-v1",
+      "source_archive": "port.zip",
+      "camera_pose": {
+        "world_x": 2304,
+        "world_y": -2304,
+        "world_z": 8000,
+        "projection_x": 200,
+        "projection_y": 200,
+        "screen_width": 320,
+        "screen_height": 240
+      },
+      "texture_source": {
+        "path": "Data/Sprites/Chaotix/Display.gif",
+        "size": [
+          512,
+          512
+        ],
+        "resolved_by": "Draw3DScene() passes scriptInfo->spriteSheetID; BonusStage.ObjectStartup loads Display.gif"
+      },
+      "acts": {
+        "1": {
+          "stage_dimensions": {
+            "width": 2304,
+            "height": 2304,
+            "controller_property": 1
+          },
+          "projected_faces": 3511,
+          "skipped_near_plane_faces": 0,
+          "hidden_side_faces": 658,
+          "projected_bounds": {
+            "min_x": 135,
+            "max_x": 190,
+            "min_y": 90,
+            "max_y": 147
+          },
+          "average_face_depth_range": {
+            "min": 7808,
+            "max": 31952
+          }
+        },
+        "2": {
+          "stage_dimensions": {
+            "width": 1536,
+            "height": 1536,
+            "controller_property": 0
+          },
+          "projected_faces": 3479,
+          "skipped_near_plane_faces": 0,
+          "hidden_side_faces": 642,
+          "projected_bounds": {
+            "min_x": 141,
+            "max_x": 176,
+            "min_y": 102,
+            "max_y": 135
+          },
+          "average_face_depth_range": {
+            "min": 7952,
+            "max": 44336
+          }
+        },
+        "3": {
+          "stage_dimensions": {
+            "width": 2304,
+            "height": 2304,
+            "controller_property": 1
+          },
+          "projected_faces": 2127,
+          "skipped_near_plane_faces": 0,
+          "hidden_side_faces": 281,
+          "projected_bounds": {
+            "min_x": 132,
+            "max_x": 190,
+            "min_y": 90,
+            "max_y": 147
+          },
+          "average_face_depth_range": {
+            "min": 7856,
+            "max": 29552
+          }
+        },
+        "4": {
+          "stage_dimensions": {
+            "width": 1536,
+            "height": 1536,
+            "controller_property": 0
+          },
+          "projected_faces": 1381,
+          "skipped_near_plane_faces": 0,
+          "hidden_side_faces": 269,
+          "projected_bounds": {
+            "min_x": 148,
+            "max_x": 179,
+            "min_y": 104,
+            "max_y": 134
+          },
+          "average_face_depth_range": {
+            "min": 7952,
+            "max": 43760
+          }
+        },
+        "5": {
+          "stage_dimensions": {
+            "width": 2304,
+            "height": 2304,
+            "controller_property": 1
+          },
+          "projected_faces": 1419,
+          "skipped_near_plane_faces": 0,
+          "hidden_side_faces": 182,
+          "projected_bounds": {
+            "min_x": 132,
+            "max_x": 190,
+            "min_y": 90,
+            "max_y": 147
+          },
+          "average_face_depth_range": {
+            "min": 7856,
+            "max": 25328
+          }
+        }
+      },
+      "total": {
+        "projected_faces": 11917,
+        "skipped_near_plane_faces": 0,
+        "hidden_side_faces": 2032
+      }
     }
   },
   "compatibility": [
     "RSDKv4 Act maps and objects are parsed by the included tool.",
-    "The parser does not emit S3AIR-compatible rawdata binaries.",
-    "The 3D scene/object runtime still requires conversion or a native renderer extension."
+    "The mesh exporter now uses stage dimensions 2304 for controller property 1 and 1536 for property 0.",
+    "The static projector applies source coordinate wrapping, UV/color data, face hiding and average-depth painter sorting at the initial camera pose.",
+    "Output remains an intermediate 2D polygon list; no live camera/animation/player/collision behavior or S3AIR runtime geometry bridge has been implemented."
   ],
   "tools": [
     "tools/parse_rsdkv4_act.py",
     "tools/parse_rsdkv4_chunks.py",
-    "tools/export_chaotix_mesh.py"
+    "tools/export_chaotix_mesh.py",
+    "tools/project_chaotix_frame.py"
   ]
 }
