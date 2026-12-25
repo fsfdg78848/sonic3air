@@ -35,8 +35,23 @@ The reference output summary is `ChaotixBonus/projected_frame_summary.json`. It 
 
 The supplied BonusEntry script currently contains a 30-ring threshold. The requested port must use **150 or more rings at a checkpoint**. The five Bonus Acts must be reachable and return to the originating S3AIR stage while restoring player/checkpoint state. The source's temporary RAM backup is not copied as-is; a dedicated validated state container is required.
 
-## Next engine work
+## Engine triangle bridge added
 
-S3AIR has triangle drawing support at the lower Drawer layer, but its in-game Geometry pipeline needs a mesh geometry type. Next: add an in-game representation for projected 2D triangles with either UV+texture or per-vertex color; implement it in both software and OpenGL renderer paths; expose safe enqueue/texture APIs to Lemon. Then add dynamic camera updates, source visibility filtering, animations, and gameplay/collision logic.
+The branch now contains `TEXTURED_MESH` and `VERTEX_COLOR_MESH` Geometry types, factory cleanup/pools, frame-collected queues in `VideoOut`, and rendering cases in both SoftwareRenderer and OpenGLRenderer. Lemon can submit:
+- `Renderer.drawColorTriangle(..., renderQueue)`
+- `Renderer.drawTexturedTriangle(spriteKey, ..., normalizedUVs, renderQueue)`
+
+The queue is capped at 32,768 triangles per frame. Textured mesh submission accepts only PNG-backed `ComponentSprite` resources, not the source GIF palette sprite. The Chaotix `Display.gif` sheet therefore needs conversion to a PNG sprite sheet and a corresponding S3AIR sprite definition before face textures can be used.
+
+## Remaining Chaotix runtime work
+
+1. Convert `Display.gif` to a PNG sprite sheet while preserving source UV frame coordinates and add a Mod-local sprite definition.
+2. Integrate the projector output with live camera pose and source active-column/layer/draw-distance culling, not the static reference camera.
+3. Reimplement dynamic Blocks, Rings, Walls, Dust Cloud, HUD and background behavior.
+4. Add player movement and RSDK-compatible collision response, ring pickup, springs, barriers, exit/finish and five-Act selection.
+5. Intercept checkpoints only at `rings >= 150`; preserve and restore the source stage, checkpoint, player and progression state on all return/death/quit paths.
+6. Compile and test both rendering backends, then build and install the actual S3AIR Mod.
+
+The GitHub Android source-layout check passed on workflow run #189, but the APK job was cancelled during host data-packer CMake setup before C++ compilation. A rerun has been requested; no successful APK build is claimed.
 
 This directory does **not** contain an installable S3AIR Mod ZIP or playable stage.
