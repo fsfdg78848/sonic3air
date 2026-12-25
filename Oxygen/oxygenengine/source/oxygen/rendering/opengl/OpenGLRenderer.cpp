@@ -520,6 +520,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 			if (mLastRenderedGeometryType != Geometry::Type::TEXTURED_MESH)
 			{
 				glDisable(GL_DEPTH_TEST);
+				glDepthMask(GL_FALSE);
 				mLastRenderedGeometryType = Geometry::Type::TEXTURED_MESH;
 			}
 			mDrawerResources.setBlendMode(BlendMode::ALPHA);
@@ -554,6 +555,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 			if (mLastRenderedGeometryType != Geometry::Type::VERTEX_COLOR_MESH)
 			{
 				glDisable(GL_DEPTH_TEST);
+				glDepthMask(GL_FALSE);
 				mLastRenderedGeometryType = Geometry::Type::VERTEX_COLOR_MESH;
 			}
 			mDrawerResources.setBlendMode(BlendMode::ALPHA);
