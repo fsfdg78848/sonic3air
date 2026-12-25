@@ -114,3 +114,12 @@ The v0.10 Mod package restores three source palette rotations through locally ge
 - Palette index 0 stays transparent. 42 PNG variants are generated from the user's own local `port.zip`; the release archive contains source/config only.
 
 Sixteen unit tests pass, covering these rotations, palette wrap, RGBA crop sizes/alpha, audio registration, CLI output, and preview lifecycle. The source slow palette fade 225–240 and `player.zvel`-driven reverse direction remain unimplemented. The Lemon script still needs an in-game Android load test. This does not yet implement the five Act meshes, active-object 3D renderer, collision, player movement or the >=150-ring checkpoint entry.
+
+
+## First-update camera/culling Y-axis diagnostic
+
+A separate parser was run on the supplied archive. Source ObjectStartup values are `worldzPos=8000`, `player.zOffset=380`, `layerSpacing=6`; the first ObjectUpdate calculates `currentLayer=-13`. The literal Block/Wall/Ring culling predicate then selects zero objects in all five Acts. The geometry setup itself applies `FlipSign(object3D.ypos)` when creating vertex Y, but the culling predicate compares unflipped Y. If that same geometry-space sign is applied to culling, the first-updated candidate counts are 172 / 111 / 54 / 88 / 54 for Acts 1–5.
+
+This strongly indicates a source coordinate-convention mismatch. It has **not** been treated as a verified fix: the geometry-Y candidate is isolated in an offline diagnostic and must be checked against an original RSDKv4 running scene or the future S3AIR converted scene before going into the live culler. The previous startup counts (122 / 91 / 79 / 33 / 79) remain counts for the initial setup call before the first update, not for the first updated camera state.
+
+The recording's blue lattice-like patch is separately identified as the opaque 256×256 center texture from Background.gif, not a wall mesh.

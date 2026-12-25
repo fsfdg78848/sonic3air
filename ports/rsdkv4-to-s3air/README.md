@@ -103,3 +103,8 @@ The v0.9.3 local package adds five preview-lifecycle unit tests. Combined helper
 ## Chaotix Bonus background palette v0.10
 
 Version 0.10 of the Android preview now pre-generates the source palette cycles from the user's local indexed GIF into 42 RGBA PNG variants. See `ChaotixBonus/BACKGROUND_PALETTE_REFERENCE.md` for the source rectangles, index ranges, rotation direction, and limits. The blue lattice texture in the center of the vortex is the original opaque 256×256 `Background.gif` frame, not a 3D Wall mesh.
+
+
+## Camera/culling coordinate investigation
+
+A new first-update diagnostic found a Y-axis convention mismatch between the literal Block/Wall/Ring culling expression and the Y sign used by the source vertex setup. See `ChaotixBonus/CAMERA_CULLING_Y_AXIS_DIAGNOSTIC.md`. The corrected geometry-Y counts are recorded as a candidate only and are not yet used in a live runtime.
