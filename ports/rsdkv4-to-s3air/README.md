@@ -48,20 +48,10 @@ The current branch now adds two frame-collected Geometry types and routes them t
 - `TEXTURED_MESH`: triangles with screen-space pixel coordinates and normalized 0..1 UVs, textured from a loaded PNG `ComponentSprite`.
 - `VERTEX_COLOR_MESH`: triangles with per-vertex RGBA32 colors.
 
-Lemon declarations and native bindings:
+Lemon declarations and native bindings (UV packing: high 16 bits U, low 16 bits V):
 ```lemon
-Renderer.drawColorTriangle(
-    40.0f, 40.0f, 0xffe08000,
-    120.0f, 40.0f, 0xffe08000,
-    80.0f, 120.0f, 0xffe08000,
-    0x7000
-)
-
-Renderer.drawTexturedTriangle(
-    "Chaotix.DisplayBlock",
-    40.0f, 40.0f, 120.0f, 40.0f, 80.0f, 120.0f,
-    0x00000000, 0xffff0000, 0x8000ffff, 0x7000
-)
+Renderer.drawColorTriangle(40.0f, 40.0f, 0xffe08000, 120.0f, 40.0f, 0xffe08000, 80.0f, 120.0f, 0xffe08000, 0x7000)
+Renderer.drawTexturedTriangle("Chaotix.DisplayBlock", 40.0f, 40.0f, 120.0f, 40.0f, 80.0f, 120.0f, 0x00000000, 0xffff0000, 0x8000ffff, 0x7000)
 ```
 
 The textured call only resolves PNG-backed `ComponentSprite` keys; palette GIF/BMP sprite entries are deliberately rejected rather than incorrectly sampled as RGBA. For the Bonus 3D art, the source `Display.gif` still needs a separately converted/repacked PNG sprite entry before textured triangles can display it. The queue is capped at 32,768 triangles per simulation frame and batches adjacent calls with the same sprite key and render queue. Software rendering clips to the active viewport; OpenGL uses the same UV and color vertex formats through the existing mesh VAO.
