@@ -42,4 +42,30 @@ At that initial reference pose, the projection tool emits 11,917 faces across th
 
 This is not yet an installable Mod. The current projection output is a static reference frame, not a live scene. It does not simulate active-column/draw-distance filtering, camera motion, animation, player physics, collision, ring pickup, springs, breakable blocks, barrier effects, exit logic, audio, or return/save state.
 
-S3AIR's in-game path is `VideoOut` → `Geometry` → `SoftwareRenderer` / `OpenGLRenderer`. The underlying drawing system has triangle-mesh support, but the in-game Geometry collection has no arbitrary textured/color triangle geometry type for scripts to enqueue. The next engine stage is a small in-game mesh-geometry path shared by both backends, then a Lemon bridge to submit projected faces. CPU projection with existing 2D triangle rendering is sufficient; this does not require a GPU 3D engine.
+## S3AIR triangle mesh bridge (engine integration phase)
+
+The current branch now adds two frame-collected Geometry types and routes them through both game renderers:
+- `TEXTURED_MESH`: triangles with screen-space pixel coordinates and normalized 0..1 UVs, textured from a loaded PNG `ComponentSprite`.
+- `VERTEX_COLOR_MESH`: triangles with per-vertex RGBA32 colors.
+
+Lemon declarations and native bindings:
+```lemon
+Renderer.drawColorTriangle(
+    40.0f, 40.0f, 0xffe08000,
+    120.0f, 40.0f, 0xffe08000,
+    80.0f, 120.0f, 0xffe08000,
+    0x7000
+)
+
+Renderer.drawTexturedTriangle(
+    "Chaotix.DisplayBlock",
+    40.0f, 40.0f, 0.0f, 0.0f,
+    120.0f, 40.0f, 1.0f, 0.0f,
+    80.0f, 120.0f, 0.5f, 1.0f,
+    0x7000
+)
+```
+
+The textured call only resolves PNG-backed `ComponentSprite` keys; palette GIF/BMP sprite entries are deliberately rejected rather than incorrectly sampled as RGBA. For the Bonus 3D art, the source `Display.gif` still needs a separately converted/repacked PNG sprite entry before textured triangles can display it. The queue is capped at 32,768 triangles per simulation frame and batches adjacent calls with the same sprite key and render queue. Software rendering clips to the active viewport; OpenGL uses the same UV and color vertex formats through the existing mesh VAO.
+
+The bridge is source-integrated but not yet certified by a completed C++/Android build. The last observed Android workflow attempt was cancelled during host game-data packer CMake configuration, before APK compilation; it did not report a C++ error. A rerun was requested. This is not an installable Mod yet: it still lacks camera/update logic, active-column culling, 3D object dynamics, collision, player movement, rings/springs/barriers/exit gameplay, and save/return handling.
