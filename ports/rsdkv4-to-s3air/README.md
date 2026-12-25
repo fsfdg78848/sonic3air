@@ -1,46 +1,45 @@
-# S3AIR RSDKv4 Conversion Workbench
-This is the corrected work area for the supplied RSDKv4 source archives. The earlier folder named `rsdkv5-to-s3air` was a naming mistake; these inputs are RSDKv4 assets.
+# S3AIR RSDKv4 Chaotix Bonus conversion tools — v0.5
 
-## Current phase: Chaotix Bonus Act parser
-The parser at `tools/parse_rsdkv4_act.py` reads:
-- `StageConfig.bin`: stage object type IDs and script paths, sound-effect names/paths, palette block.
-- `Act1.bin` through `Act5.bin`: 16-bit foreground chunk map, object table, variable attribute records.
-- Object positions are decoded as signed 16.16 fixed-point pixel coordinates.
+This package contains source-analysis and intermediate geometry conversion tools for the five Chaotix Bonus RSDKv4 Acts. It excludes original art, audio, stage binaries, and encrypted Data.rsdk packs. It is **not** an installable or playable S3AIR Mod.
 
-Run from the repository root:
+## Tools
+
+- `tools/parse_rsdkv4_act.py`: reads StageConfig and Act1–Act5 chunk maps/object records.
+- `tools/parse_rsdkv4_chunks.py`: decodes the three-byte 128x128 chunk descriptors.
+- `tools/export_chaotix_mesh.py`: exports static Block, Wall and Ring geometry using correct per-Act 1536/2304 world-wrap dimensions.
+- `tools/project_chaotix_frame.py`: applies RSDKv4 wrapping, reference-camera translation, perspective projection, Block_HideFaces, UV/color materials, and far-to-near average-depth sorting.
+
+## Run
+
 ```sh
-python ports/rsdkv4-to-s3air/tools/parse_rsdkv4_act.py /path/to/port.zip --out chaotix-analysis.json --export-acts chaotix-acts
-python -m unittest discover -s ports/rsdkv4-to-s3air/tests -v
+python tools/parse_rsdkv4_act.py /path/to/port.zip --out chaotix-analysis.json --export-acts chaotix-acts
+python tools/parse_rsdkv4_chunks.py /path/to/port.zip --out chaotix-chunks.json
+python tools/export_chaotix_mesh.py /path/to/port.zip --out chaotix-mesh-summary.json --export-meshes chaotix-meshes
+python tools/project_chaotix_frame.py /path/to/port.zip --act 1 --out chaotix-act1-frame.json
+python -m unittest discover -s tests -v
 ```
 
-## Verified Chaotix Bonus facts
-- Five Act files parse from start to exact EOF with no trailing bytes.
-- Each Act has a 12 x 252 foreground chunk map (3,024 cells).
-- Object counts are 1,017 / 1,009 / 1,021 / 423 / 699.
-- The StageConfig object table has seven stage object types: Bonus Stage, Dust Cloud, Block, Ring, Wall, HUD and Background.
-- The 128x128Tiles file contains 32,768 three-byte entries, equal to 512 groups of 8 x 8 entries.
-- The level scripts build custom 3D geometry and behavior; this is not a conventional flat 2D level conversion.
+## Verified source data
 
-## Compatibility boundary
-S3AIR sample level mods map raw files through `rawdata/leveldata.json`, but those bytes must already be S3AIR/Sonic 3-compatible data. RSDK Act maps, object records, graphics and collision data need explicit conversion. The S3AIR Lemon renderer declarations inspected for this branch expose planes, sprites and rectangles, but no public mesh/vertex/face API equivalent to the RSDK 3D scene buffers. An exact 3D implementation therefore needs a native renderer extension or a deliberately designed 2D/pseudo-3D replacement.
+| Act | Stage dimensions | Source objects | Static mesh objects | Vertices | Faces |
+|---|---:|---:|---:|---:|---:|
+| 1 | 2304 × 2304 | 1,017 | 1,014 | 16,676 | 4,169 |
+| 2 | 1536 × 1536 | 1,009 | 1,006 | 16,484 | 4,121 |
+| 3 | 2304 × 2304 | 1,021 | 1,018 | 9,632 | 2,408 |
+| 4 | 1536 × 1536 | 423 | 420 | 6,600 | 1,650 |
+| 5 | 2304 × 2304 | 699 | 696 | 6,404 | 1,601 |
+| **Total** | — | **4,169** | **4,154** | **55,796** | **13,949** |
 
-## Gameplay requirements retained
-- Chaotix Bonus entry threshold is the user's requested `rings >= 150`; the supplied RSDK script's existing threshold is 30 and must be changed during porting.
-- The user wants the five Bonus Acts reachable and a return to the originating stage with player/checkpoint state restored.
-- Original source scripts and binary data are not copied into this repository. This workbench is analysis code and documentation, not an installable Mod ZIP or a playable port.
+The supplied BonusEntry source currently uses a 30-ring threshold. The requested port must use **150 or more rings at a checkpoint**. The five Acts have 12 × 252 foreground chunk maps and refer to chunk IDs 0 and 386–393. StageConfig maps object IDs 1–7 to Bonus Stage, Dust Cloud, Block, Ring, Wall, HUD and Background.
 
-## Chunk descriptor decode (phase 2)
-The companion tool `tools/parse_rsdkv4_chunks.py` decodes the 3-byte entries in `128x128Tiles.bin` using the RSDKv4 loader's bit layout: visual plane, orientation, 10-bit tile index and two collision-path nibbles. In the supplied Chaotix Bonus acts, the referenced chunk IDs are `0` and `386–393`; each chunk is an 8 × 8 descriptor grid. This decoder outputs an intermediate RSDK map only, not S3AIR assets.
+## 3D projection / texture findings
 
-## Static mesh export (phase 3)
-The tool `tools/export_chaotix_mesh.py` follows the source script's static vertex layout:
-- Block: 8 source corners expanded to 24 per-face vertices and 6 quads.
-- Wall: 4 vertices and 1 quad, with the source property-specific width/height multipliers.
-- Ring: 4 vertices and 1 quad.
-- Coordinates apply the source 16.16 shift, Y sign flip, 3x XY scale, 2304-unit wrap and layer-depth formula.
+The source BonusStage object starts with world translation (2304, -2304, 8000), projection (200, 200), and a 320 × 240 logical screen. `Draw3DScene()` calls the source CPU transform, sorts faces by average transformed Z descending, then perspective-projects each positive-Z vertex. The call resolves its texture sheet from `scriptInfo->spriteSheetID`; BonusStage.ObjectStartup loads `Data/Sprites/Chaotix/Display.gif` (512 × 512), which matches the face UV coordinates.
 
-Run:
-```sh
-python ports/rsdkv4-to-s3air/tools/export_chaotix_mesh.py /path/to/port.zip --out chaotix-mesh-summary.json --export-meshes chaotix-meshes
-```
-The per-Act mesh output is an intermediate geometry export. It does not include UVs, dynamic updates, collisions, camera projection or player controls.
+At that initial reference pose, the projection tool emits 11,917 faces across the five Acts; no faces cross the near plane. It applies the strict +/-44 block side-face hiding rule and exports UVs/colors. See `ChaotixBonus/projected_frame_summary.json` for per-Act results.
+
+## What is still not ported
+
+This is not yet an installable Mod. The current projection output is a static reference frame, not a live scene. It does not simulate active-column/draw-distance filtering, camera motion, animation, player physics, collision, ring pickup, springs, breakable blocks, barrier effects, exit logic, audio, or return/save state.
+
+S3AIR's in-game path is `VideoOut` → `Geometry` → `SoftwareRenderer` / `OpenGLRenderer`. The underlying drawing system has triangle-mesh support, but the in-game Geometry collection has no arbitrary textured/color triangle geometry type for scripts to enqueue. The next engine stage is a small in-game mesh-geometry path shared by both backends, then a Lemon bridge to submit projected faces. CPU projection with existing 2D triangle rendering is sufficient; this does not require a GPU 3D engine.
