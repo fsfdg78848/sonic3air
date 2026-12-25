@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "parse_rsdkv4_act.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "parse_rsdkv4_act.py"
 SPEC = importlib.util.spec_from_file_location("parse_rsdkv4_act", SCRIPT)
 module = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
