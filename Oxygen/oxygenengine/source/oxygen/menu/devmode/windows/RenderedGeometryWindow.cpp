@@ -164,6 +164,20 @@ void RenderedGeometryWindow::buildContent()
 					break;
 				}
 
+				case Geometry::Type::TEXTURED_MESH:
+				{
+					typeString = "Textured triangle mesh";
+					color.setABGR32(0xffc0ffff);
+					break;
+				}
+
+				case Geometry::Type::VERTEX_COLOR_MESH:
+				{
+					typeString = "Vertex-color triangle mesh";
+					color.setABGR32(0xffc0ffff);
+					break;
+				}
+
 				case Geometry::Type::EFFECT_BLUR:
 				{
 					typeString = "Blur effect";
