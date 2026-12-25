@@ -1,6 +1,6 @@
 # Chaotix Bonus — RSDKv4 port status
 
-**Current phase: parser + static mesh export + CPU-projected reference frame + source texture bridge + source-faithful camera/culling reference model. Not yet playable.**
+**Current phase: parser + static mesh projection + source-faithful camera/culling reference + opt-in animated background/music smoke test v0.9.2. Not yet playable.**
 
 ## Per-Act data verified
 
@@ -69,3 +69,18 @@ At the startup `Block_SetupBlocks()` pose (`currentColumn=0`, `drawnLayer=0`), t
 Six new tests pass for signed division, layer calculation, signed camera shifts, column boundaries, the strict Y cutoff, and column rollover. This is offline source-logic validation only; the camera has not yet been ported into a live S3AIR Lemon scene, and it does not validate 3D rendering, player movement, collision, or on-device visuals.
 
 **Important source quirk:** the source's explicit `stage.updateBlocks = true` line inside the column-wrap branch is commented out. The reference preserves this behavior; the S3AIR runtime port will need an explicit decision about forcing a geometry rebuild when the active column changes.
+
+
+## Animated background and music smoke test v0.9.2
+
+The user's on-device v0.8.1 screenshot confirmed that cropped PNG textures render through the new textured-triangle path with the expected UV mapping and alpha transparency. The next opt-in smoke-test package reconstructs the `Background.txt` sprite layout:
+
+- One 512×376 base frame and one 256×256 center frame.
+- Five orbit bands × eight sprites: three 8×8 bands, one 6×6 band, and one 4×4 band.
+- 42 textured quads / 84 triangles submitted per frame.
+- The preview follows the source's five angle/radius formulas, but uses a fixed per-frame step because it is not running inside the Bonus Stage and has no source `player.zvel` value.
+- The source palette rotations/fades still need an implementation.
+
+Music integration uses the supported S3AIR Mod `audio/audio_replacements.json` registration path. The custom key is `chaotix_bonus_stage`, registered as `Music` with loop start `1400469` samples, and Lemon starts it with `Audio.playAudio(key, 0x00)`. The Mod's audio option is opt-in; when switched off, it restarts the previously active channel-0 key from the beginning because the current script API does not restore the exact prior playback position.
+
+The v0.9.2 archive contains code/configuration only, not the game's original sprite/audio media. `tools/prepare_mod_assets.py` locally crops the user's own `port.zip` frames and optionally copies their OGG into the local Mod folder. Four Python helper tests pass; the Lemon script has not yet been compiled/loaded in-game. No APK rebuild is required for this Mod-only phase because no engine or Android build files were changed.
