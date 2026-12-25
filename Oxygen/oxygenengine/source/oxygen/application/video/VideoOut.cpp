@@ -64,8 +64,7 @@ void VideoOut::shutdown()
 
 void VideoOut::reset()
 {
-	mQueuedTexturedMeshes.clear();
-	mQueuedColorMeshes.clear();
+	mQueuedMeshes.clear();
 	mQueuedMeshTriangleCount = 0;
 	mRenderParts->reset();
 	mActiveRenderer->reset();
@@ -150,13 +149,14 @@ void VideoOut::queueTexturedTriangle(uint64 spriteKey, const DrawerMeshVertex ve
 	if (mQueuedMeshTriangleCount >= 32768)
 		return;
 	++mQueuedMeshTriangleCount;
-	if (mQueuedTexturedMeshes.empty() || mQueuedTexturedMeshes.back().mSpriteKey != spriteKey || mQueuedTexturedMeshes.back().mRenderQueue != renderQueue)
+	if (mQueuedMeshes.empty() || !mQueuedMeshes.back().mTextured || mQueuedMeshes.back().mSpriteKey != spriteKey || mQueuedMeshes.back().mRenderQueue != renderQueue)
 	{
-		QueuedTexturedMesh& mesh = vectorAdd(mQueuedTexturedMeshes);
+		QueuedMesh& mesh = vectorAdd(mQueuedMeshes);
+		mesh.mTextured = true;
 		mesh.mSpriteKey = spriteKey;
 		mesh.mRenderQueue = renderQueue;
 	}
-	std::vector<DrawerMeshVertex>& target = mQueuedTexturedMeshes.back().mVertices;
+	std::vector<DrawerMeshVertex>& target = mQueuedMeshes.back().mTexturedVertices;
 	target.insert(target.end(), vertices, vertices + 3);
 }
 
@@ -165,12 +165,13 @@ void VideoOut::queueColorTriangle(const DrawerMeshVertex_P2_C4 vertices[3], uint
 	if (mQueuedMeshTriangleCount >= 32768)
 		return;
 	++mQueuedMeshTriangleCount;
-	if (mQueuedColorMeshes.empty() || mQueuedColorMeshes.back().mRenderQueue != renderQueue)
+	if (mQueuedMeshes.empty() || mQueuedMeshes.back().mTextured || mQueuedMeshes.back().mRenderQueue != renderQueue)
 	{
-		QueuedColorMesh& mesh = vectorAdd(mQueuedColorMeshes);
+		QueuedMesh& mesh = vectorAdd(mQueuedMeshes);
+		mesh.mTextured = false;
 		mesh.mRenderQueue = renderQueue;
 	}
-	std::vector<DrawerMeshVertex_P2_C4>& target = mQueuedColorMeshes.back().mVertices;
+	std::vector<DrawerMeshVertex_P2_C4>& target = mQueuedMeshes.back().mColorVertices;
 	target.insert(target.end(), vertices, vertices + 3);
 }
 
@@ -522,29 +523,30 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		}
 	}
 
-	// Add script-submitted textured and vertex-color triangle meshes.
-	for (const QueuedTexturedMesh& mesh : mQueuedTexturedMeshes)
+	// Preserve the original interleaving of textured and solid face submissions.
+	for (const QueuedMesh& mesh : mQueuedMeshes)
 	{
-		DrawerTexture* texture = getComponentSpriteTexture(mesh.mSpriteKey);
-		if (nullptr == texture || mesh.mVertices.empty())
-			continue;
+		if (mesh.mTextured)
+		{
+			DrawerTexture* texture = getComponentSpriteTexture(mesh.mSpriteKey);
+			if (nullptr == texture || mesh.mTexturedVertices.empty())
+				continue;
 
-		TexturedMeshGeometry& geometry = mGeometryFactory.createTexturedMeshGeometry(*texture, mesh.mVertices);
-		geometry.mRenderQueue = mesh.mRenderQueue;
-		geometries.push_back(&geometry);
+			TexturedMeshGeometry& geometry = mGeometryFactory.createTexturedMeshGeometry(*texture, mesh.mTexturedVertices);
+			geometry.mRenderQueue = mesh.mRenderQueue;
+			geometries.push_back(&geometry);
+		}
+		else
+		{
+			if (mesh.mColorVertices.empty())
+				continue;
+
+			VertexColorMeshGeometry& geometry = mGeometryFactory.createVertexColorMeshGeometry(mesh.mColorVertices);
+			geometry.mRenderQueue = mesh.mRenderQueue;
+			geometries.push_back(&geometry);
+		}
 	}
-
-	for (const QueuedColorMesh& mesh : mQueuedColorMeshes)
-	{
-		if (mesh.mVertices.empty())
-			continue;
-
-		VertexColorMeshGeometry& geometry = mGeometryFactory.createVertexColorMeshGeometry(mesh.mVertices);
-		geometry.mRenderQueue = mesh.mRenderQueue;
-		geometries.push_back(&geometry);
-	}
-	mQueuedTexturedMeshes.clear();
-	mQueuedColorMeshes.clear();
+	mQueuedMeshes.clear();
 	mQueuedMeshTriangleCount = 0;
 
 	// Insert blur effect geometry at the right position
