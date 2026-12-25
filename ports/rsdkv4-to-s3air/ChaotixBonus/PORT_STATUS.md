@@ -1,0 +1,27 @@
+# Chaotix Bonus — RSDKv4 parser phase
+<badge-placeholder></badge-placeholder>
+
+**Phase 1 complete: binary inventory/parser. Playable port: not yet implemented.**
+
+## Verified from port.zip
+| Act | Foreground chunk grid | Objects |
+|---|---:|---:|
+| 1 | 12 x 252 | 1,017 |
+| 2 | 12 x 252 | 1,009 |
+| 3 | 12 x 252 | 1,021 |
+| 4 | 12 x 252 | 423 |
+| 5 | 12 x 252 | 699 |
+
+All five Act files parse exactly to EOF. The StageConfig maps type IDs 1–7 to Bonus Stage, Dust Cloud, Block, Ring, Wall, HUD and Background. The main data pack contains 32,768 three-byte tile descriptors (512 blocks of 8 x 8 descriptors).
+
+## Important source behavior
+The supplied BonusEntry script currently opens after 30 rings. Port behavior must follow the user's requested 150-ring threshold instead. The source also stores the special stage through RSDK's own stage list and snapshots RAM object/player state; S3AIR needs its own safe save/restore implementation.
+
+## Remaining Chaotix conversion work
+1. Convert RSDK chunk graphics and 16 x 16 tile imagery/palette into S3AIR-compatible visual resources.
+2. Convert block/ring/wall object placements and property values.
+3. Reimplement the custom 3D scene geometry, movement and collision. S3AIR's currently exposed Lemon renderer API has no corresponding public 3D mesh interface.
+4. Implement checkpoint interception at 150+ rings, selection across all five Acts, and robust return to the saved stage.
+5. Compile Lemon, run all five Bonus Acts, and test death/quit/return cases.
+
+See `tools/parse_rsdkv4_act.py` and the automated parser tests. Original source assets are intentionally excluded.
