@@ -140,6 +140,7 @@ private:
 
 	std::vector<Geometry*> mGeometries;
 	GeometryFactory mGeometryFactory;
+	uint32 mQueuedMeshTriangleCount = 0;
 	std::vector<QueuedTexturedMesh> mQueuedTexturedMeshes;
 	std::vector<QueuedColorMesh> mQueuedColorMeshes;
 	std::unordered_map<uint64, MeshTextureCacheEntry> mMeshTextureCache;
