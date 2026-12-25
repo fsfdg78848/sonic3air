@@ -37,9 +37,7 @@ The supplied BonusEntry script currently contains a 30-ring threshold. The reque
 
 ## Engine triangle bridge added
 
-The branch now contains `TEXTURED_MESH` and `VERTEX_COLOR_MESH` Geometry types, factory cleanup/pools, frame-collected queues in `VideoOut`, and rendering cases in both SoftwareRenderer and OpenGLRenderer. Lemon can submit:
-- `Renderer.drawColorTriangle(..., renderQueue)`
-- `Renderer.drawTexturedTriangle(spriteKey, ..., normalizedUVs, renderQueue)`
+The branch now contains `TEXTURED_MESH` and `VERTEX_COLOR_MESH` Geometry types, factory cleanup/pools, frame-collected queues in `VideoOut`, and rendering cases in both SoftwareRenderer and OpenGLRenderer. Lemon can submit `Renderer.drawColorTriangle(..., renderQueue)` and `Renderer.drawTexturedTriangle(spriteKey, x/y positions, packed UV pairs, renderQueue)`. Each packed UV uses high 16 bits for U and low 16 bits for V; this keeps the native binding within Lemon's current 11-parameter registration overload limit. The shared queue preserves the order of interleaved textured and solid faces.
 
 The queue is capped at 32,768 triangles per frame. Textured mesh submission accepts only PNG-backed `ComponentSprite` resources, not the source GIF palette sprite. The Chaotix `Display.gif` sheet therefore needs conversion to a PNG sprite sheet and a corresponding S3AIR sprite definition before face textures can be used.
 
