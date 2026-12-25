@@ -191,6 +191,8 @@ public:
 			case Geometry::Type::SPRITE:		mSpriteGeometryBuffer.destroyObject(static_cast<SpriteGeometry&>(geometry));			 break;
 			case Geometry::Type::RECT:			mRectGeometryBuffer.destroyObject(static_cast<RectGeometry&>(geometry));				 break;
 			case Geometry::Type::TEXTURED_RECT:	mTexturedRectGeometryBuffer.destroyObject(static_cast<TexturedRectGeometry&>(geometry)); break;
+			case Geometry::Type::TEXTURED_MESH:	mTexturedMeshGeometryBuffer.destroyObject(static_cast<TexturedMeshGeometry&>(geometry)); break;
+			case Geometry::Type::VERTEX_COLOR_MESH: mVertexColorMeshGeometryBuffer.destroyObject(static_cast<VertexColorMeshGeometry&>(geometry)); break;
 			case Geometry::Type::EFFECT_BLUR:	mEffectBlurGeometryBuffer.destroyObject(static_cast<EffectBlurGeometry&>(geometry));	 break;
 			case Geometry::Type::VIEWPORT:		mViewportGeometryBuffer.destroyObject(static_cast<ViewportGeometry&>(geometry));		 break;
 		}
@@ -201,6 +203,8 @@ private:
 	ObjectPool<SpriteGeometry, 64>		 mSpriteGeometryBuffer;
 	ObjectPool<RectGeometry, 64>		 mRectGeometryBuffer;
 	ObjectPool<TexturedRectGeometry, 64> mTexturedRectGeometryBuffer;
+	ObjectPool<TexturedMeshGeometry, 16> mTexturedMeshGeometryBuffer;
+	ObjectPool<VertexColorMeshGeometry, 16> mVertexColorMeshGeometryBuffer;
 	ObjectPool<EffectBlurGeometry, 4>	 mEffectBlurGeometryBuffer;
 	ObjectPool<ViewportGeometry, 4>		 mViewportGeometryBuffer;
 };
