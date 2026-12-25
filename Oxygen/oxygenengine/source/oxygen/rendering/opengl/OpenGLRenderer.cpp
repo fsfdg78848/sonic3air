@@ -16,6 +16,8 @@
 #include "oxygen/drawing/opengl/OpenGLDrawer.h"
 #include "oxygen/drawing/opengl/OpenGLDrawerResources.h"
 #include "oxygen/drawing/opengl/OpenGLDrawerTexture.h"
+#include "oxygen/rendering/opengl/shaders/SimpleRectTexturedUVShader.h"
+#include "oxygen/rendering/opengl/shaders/SimpleRectVertexColorShader.h"
 #include "oxygen/helper/FileHelper.h"
 #include "oxygen/rendering/opengl/shaders/DebugDrawPlaneShader.h"
 #include "oxygen/rendering/opengl/shaders/PostFXBlurShader.h"
@@ -87,6 +89,7 @@ struct OpenGLRenderer::Internal
 	PostFXBlurShader			mPostFxBlurShader;
 	RenderPlaneShader			mRenderPlaneShader[RenderPlaneShader::_NUM_VARIATIONS];	// Using RenderPlaneShader::Variation enumeration
 	RenderVdpSpriteShader		mRenderVdpSpriteShader;
+	opengl::VertexArrayObject	mMeshVAO;
 	RenderPaletteSpriteShader	mRenderPaletteSpriteShader[2];		// Two variations: With or without alpha test
 	RenderComponentSpriteShader mRenderComponentSpriteShader[2];
 	DebugDrawPlaneShader		mDebugDrawPlaneShader;
@@ -501,6 +504,80 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 			SimpleRectTexturedShader& shader = mDrawerResources.getSimpleRectTexturedShader(true, true);
 			shader.setup(tg.mRect, mGameResolution, texture->getTextureHandle(), tg.mTintColor, tg.mAddedColor);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
+			break;
+		}
+
+		case Geometry::Type::TEXTURED_MESH:
+		{
+			const TexturedMeshGeometry& mesh = static_cast<const TexturedMeshGeometry&>(geometry);
+			if (mesh.mTriangles.empty())
+				break;
+
+			OpenGLDrawerTexture* texture = mesh.mTexture.getImplementation<OpenGLDrawerTexture>();
+			if (nullptr == texture)
+				break;
+
+			if (mLastRenderedGeometryType != Geometry::Type::TEXTURED_MESH)
+			{
+				glDisable(GL_DEPTH_TEST);
+				mLastRenderedGeometryType = Geometry::Type::TEXTURED_MESH;
+			}
+			mDrawerResources.setBlendMode(BlendMode::ALPHA);
+
+			const Vec4f transform(-1.0f, -1.0f, 2.0f / (float)mGameResolution.x, 2.0f / (float)mGameResolution.y);
+			SimpleRectTexturedUVShader& shader = mDrawerResources.getSimpleRectTexturedUVShader(false, true);
+			shader.setup(texture->getTextureHandle(), transform);
+
+			static std::vector<float> vertexData;
+			vertexData.resize(mesh.mTriangles.size() * 4);
+			for (size_t i = 0; i < mesh.mTriangles.size(); ++i)
+			{
+				const DrawerMeshVertex& source = mesh.mTriangles[i];
+				float* target = &vertexData[i * 4];
+				target[0] = source.mPosition.x;
+				target[1] = source.mPosition.y;
+				target[2] = source.mTexcoords.x;
+				target[3] = source.mTexcoords.y;
+			}
+			mInternal.mMeshVAO.setup(opengl::VertexArrayObject::Format::P2_T2);
+			mInternal.mMeshVAO.updateVertexData(vertexData.data(), mesh.mTriangles.size());
+			mInternal.mMeshVAO.draw(GL_TRIANGLES);
+			break;
+		}
+
+		case Geometry::Type::VERTEX_COLOR_MESH:
+		{
+			const VertexColorMeshGeometry& mesh = static_cast<const VertexColorMeshGeometry&>(geometry);
+			if (mesh.mTriangles.empty())
+				break;
+
+			if (mLastRenderedGeometryType != Geometry::Type::VERTEX_COLOR_MESH)
+			{
+				glDisable(GL_DEPTH_TEST);
+				mLastRenderedGeometryType = Geometry::Type::VERTEX_COLOR_MESH;
+			}
+			mDrawerResources.setBlendMode(BlendMode::ALPHA);
+
+			const Vec4f transform(-1.0f, -1.0f, 2.0f / (float)mGameResolution.x, 2.0f / (float)mGameResolution.y);
+			SimpleRectVertexColorShader& shader = mDrawerResources.getSimpleRectVertexColorShader();
+			shader.setup(transform);
+
+			static std::vector<float> vertexData;
+			vertexData.resize(mesh.mTriangles.size() * 6);
+			for (size_t i = 0; i < mesh.mTriangles.size(); ++i)
+			{
+				const DrawerMeshVertex_P2_C4& source = mesh.mTriangles[i];
+				float* target = &vertexData[i * 6];
+				target[0] = source.mPosition.x;
+				target[1] = source.mPosition.y;
+				target[2] = source.mColor.r;
+				target[3] = source.mColor.g;
+				target[4] = source.mColor.b;
+				target[5] = source.mColor.a;
+			}
+			mInternal.mMeshVAO.setup(opengl::VertexArrayObject::Format::P2_C4);
+			mInternal.mMeshVAO.updateVertexData(vertexData.data(), mesh.mTriangles.size());
+			mInternal.mMeshVAO.draw(GL_TRIANGLES);
 			break;
 		}
 
