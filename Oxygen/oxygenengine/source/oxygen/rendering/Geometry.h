@@ -9,6 +9,8 @@
 #pragma once
 
 #include "oxygen/rendering/parts/SpriteManager.h"
+#include "oxygen/drawing/DrawCommand.h"
+#include "oxygen/drawing/DrawerTexture.h"
 
 
 class Geometry
@@ -21,6 +23,8 @@ public:
 		SPRITE,
 		RECT,
 		TEXTURED_RECT,
+		TEXTURED_MESH,
+		VERTEX_COLOR_MESH,
 		EFFECT_BLUR,
 		VIEWPORT
 	};
@@ -92,6 +96,29 @@ public:
 };
 
 
+class TexturedMeshGeometry : public Geometry
+{
+public:
+	TexturedMeshGeometry(DrawerTexture& texture, const std::vector<DrawerMeshVertex>& triangles) :
+		Geometry(Type::TEXTURED_MESH), mTexture(texture), mTriangles(triangles) {}
+
+public:
+	DrawerTexture& mTexture;
+	std::vector<DrawerMeshVertex> mTriangles;
+};
+
+
+class VertexColorMeshGeometry : public Geometry
+{
+public:
+	VertexColorMeshGeometry(const std::vector<DrawerMeshVertex_P2_C4>& triangles) :
+		Geometry(Type::VERTEX_COLOR_MESH), mTriangles(triangles) {}
+
+public:
+	std::vector<DrawerMeshVertex_P2_C4> mTriangles;
+};
+
+
 class EffectBlurGeometry : public Geometry
 {
 public:
@@ -133,6 +160,16 @@ public:
 	TexturedRectGeometry& createTexturedRectGeometry(const Recti& rect, DrawerTexture& drawerTexture, const Color& tintColor, const Color& addedColor)
 	{
 		return mTexturedRectGeometryBuffer.createObject(rect, drawerTexture, tintColor, addedColor);
+	}
+
+	TexturedMeshGeometry& createTexturedMeshGeometry(DrawerTexture& texture, const std::vector<DrawerMeshVertex>& triangles)
+	{
+		return mTexturedMeshGeometryBuffer.createObject(texture, triangles);
+	}
+
+	VertexColorMeshGeometry& createVertexColorMeshGeometry(const std::vector<DrawerMeshVertex_P2_C4>& triangles)
+	{
+		return mVertexColorMeshGeometryBuffer.createObject(triangles);
 	}
 
 	EffectBlurGeometry& createEffectBlurGeometry(int blurValue)
