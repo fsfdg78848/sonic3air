@@ -1,13 +1,13 @@
 # S3AIR RSDKv4 Chaotix Bonus conversion tools — v0.5
 
-This package contains source-analysis and intermediate geometry conversion tools for the five Chaotix Bonus RSDKv4 Acts. It excludes original art, audio, stage binaries, and encrypted Data.rsdk packs. It is **not** an installable or playable S3AIR Mod.
+This package contains source-analysis, geometry conversion, and texture-conversion tools for the five Chaotix Bonus RSDKv4 Acts. The tools workspace excludes the original archive and encrypted Data.rsdk packs. A separate resources-only sprite mod is provided in the downloadable `Chaotix_Bonus_Texture_Bridge_Resources_v0.6.zip`; it registers source texture sheets but is **not** a playable S3AIR Mod.
 
 ## Tools
 
 - `tools/parse_rsdkv4_act.py`: reads StageConfig and Act1–Act5 chunk maps/object records.
 - `tools/parse_rsdkv4_chunks.py`: decodes the three-byte 128x128 chunk descriptors.
 - `tools/export_chaotix_mesh.py`: exports static Block, Wall and Ring geometry using correct per-Act 1536/2304 world-wrap dimensions.
-- `tools/project_chaotix_frame.py`: applies RSDKv4 wrapping, reference-camera translation, perspective projection, Block_HideFaces, UV/color materials, and far-to-near average-depth sorting.
+- `tools/project_chaotix_frame.py`: applies RSDKv4 wrapping, reference-camera translation, perspective projection, Block_HideFaces, UV/color materials, and far-to-near average-depth sorting.\n- `tools/convert_rsdkv4_palette_gif.py`: converts indexed RSDKv4 GIF sheets to RGBA PNG while preserving palette-index 0 transparency and source dimensions.
 
 ## Run
 
@@ -54,6 +54,6 @@ Renderer.drawColorTriangle(40.0f, 40.0f, 0xffe08000, 120.0f, 40.0f, 0xffe08000, 
 Renderer.drawTexturedTriangle("Chaotix.DisplayBlock", 40.0f, 40.0f, 120.0f, 40.0f, 80.0f, 120.0f, 0x00000000, 0xffff0000, 0x8000ffff, 0x7000)
 ```
 
-The textured call only resolves PNG-backed `ComponentSprite` keys; palette GIF/BMP sprite entries are deliberately rejected rather than incorrectly sampled as RGBA. For the Bonus 3D art, the source `Display.gif` still needs a separately converted/repacked PNG sprite entry before textured triangles can display it. The queue is capped at 32,768 triangles per simulation frame and batches adjacent calls with the same sprite key and render queue. Software rendering clips to the active viewport; OpenGL uses the same UV and color vertex formats through the existing mesh VAO.
+The textured call only resolves PNG-backed `ComponentSprite` keys; palette GIF/BMP sprite entries are deliberately rejected rather than incorrectly sampled as RGBA. The source `Display.gif` and `Background.gif` have now been converted to PNG sprite sheets, preserving their original 512 × 512 and 512 × 1024 dimensions. Palette index 0 is encoded as alpha 0; all other palette indices remain opaque, even if their RGB value equals the index-0 magenta. The resources-only mod registers them as `chaotix_bonus_display` and `chaotix_bonus_background`. The queue is capped at 32,768 triangles per simulation frame and batches adjacent calls with the same sprite key and render queue. Software rendering clips to the active viewport; OpenGL uses the same UV and color vertex formats through the existing mesh VAO.
 
-The bridge is source-integrated but not yet certified by a completed C++/Android build. The last observed Android workflow attempt was cancelled during host game-data packer CMake configuration, before APK compilation; it did not report a C++ error. A rerun was requested. This is not an installable Mod yet: it still lacks camera/update logic, active-column culling, 3D object dynamics, collision, player movement, rings/springs/barriers/exit gameplay, and save/return handling.
+The engine bridge passed GitHub Actions run #204: Android Debug APK compilation succeeded, runtime asset verification passed, and required ARM64 native libraries were present. The APK was 95,171,871 bytes and was uploaded as artifact `17865589847` (https://github.com/fsfdg78848/sonic3air/actions/runs/51829931627/artifacts/17865589847). This confirms compilation and packaging only; no in-game visual smoke test has been completed. This is not an installable Mod yet: it still lacks camera/update logic, active-column culling, 3D object dynamics, collision, player movement, rings/springs/barriers/exit gameplay, and save/return handling.
