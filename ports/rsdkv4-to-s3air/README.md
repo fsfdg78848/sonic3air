@@ -77,7 +77,7 @@ The source's `stage.updateBlocks = true` assignment in the column-wrap branch is
 
 ## Animated background + music smoke test (v0.9.2)
 
-A source-only Android Mod setup package is available at `releases/Chaotix_Bonus_Background_Music_Test_v0.9.2.zip`. It deliberately excludes original GIF/PNG and OGG media. Its Pydroid-friendly helper reads the user's local `port.zip`, generates the five required RGBA sprite frames (preserving palette index 0 as alpha), and can optionally copy the user's own `BonusStage.ogg` into the local Mod folder.
+A source-only Android Mod setup package is available at the downloadable source-only Chaotix Bonus Background + Music Test v0.9.2 package. It deliberately excludes original GIF/PNG and OGG media. Its Pydroid-friendly helper reads the user's local `port.zip`, generates the five required RGBA sprite frames (preserving palette index 0 as alpha), and can optionally copy the user's own `BonusStage.ogg` into the local Mod folder.
 
 The Mod preview draws the 512×376 background frame, 256×256 center frame, and five 8-sprite orbit bands (40 orbit sprites total): 42 textured quads / 84 triangles each frame. Music uses the custom audio key `chaotix_bonus_stage`, the S3AIR music context `0x00`, and the source loop point `1400469` samples.
 
