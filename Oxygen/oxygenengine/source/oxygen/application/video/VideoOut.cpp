@@ -66,6 +66,7 @@ void VideoOut::reset()
 {
 	mQueuedTexturedMeshes.clear();
 	mQueuedColorMeshes.clear();
+	mQueuedMeshTriangleCount = 0;
 	mRenderParts->reset();
 	mActiveRenderer->reset();
 
@@ -146,6 +147,9 @@ void VideoOut::setScreenSize(uint32 width, uint32 height)
 
 void VideoOut::queueTexturedTriangle(uint64 spriteKey, const DrawerMeshVertex vertices[3], uint16 renderQueue)
 {
+	if (mQueuedMeshTriangleCount >= 32768)
+		return;
+	++mQueuedMeshTriangleCount;
 	if (mQueuedTexturedMeshes.empty() || mQueuedTexturedMeshes.back().mSpriteKey != spriteKey || mQueuedTexturedMeshes.back().mRenderQueue != renderQueue)
 	{
 		QueuedTexturedMesh& mesh = vectorAdd(mQueuedTexturedMeshes);
@@ -158,6 +162,9 @@ void VideoOut::queueTexturedTriangle(uint64 spriteKey, const DrawerMeshVertex ve
 
 void VideoOut::queueColorTriangle(const DrawerMeshVertex_P2_C4 vertices[3], uint16 renderQueue)
 {
+	if (mQueuedMeshTriangleCount >= 32768)
+		return;
+	++mQueuedMeshTriangleCount;
 	if (mQueuedColorMeshes.empty() || mQueuedColorMeshes.back().mRenderQueue != renderQueue)
 	{
 		QueuedColorMesh& mesh = vectorAdd(mQueuedColorMeshes);
@@ -538,6 +545,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 	}
 	mQueuedTexturedMeshes.clear();
 	mQueuedColorMeshes.clear();
+	mQueuedMeshTriangleCount = 0;
 
 	// Insert blur effect geometry at the right position
 	if (Configuration::instance().mBackgroundBlur > 0)
@@ -581,6 +589,7 @@ void VideoOut::renderGameScreen()
 	{
 		mQueuedTexturedMeshes.clear();
 		mQueuedColorMeshes.clear();
+		mQueuedMeshTriangleCount = 0;
 	}
 
 	// Render them
