@@ -63,11 +63,36 @@
       "user_requested_rings": 150,
       "source_script_threshold": 30,
       "port_uses_user_requirement": true
+    },
+    "chunk_decode": {
+      "available_chunks": 512,
+      "descriptors_per_chunk": 64,
+      "referenced_chunk_ids": [
+        0,
+        386,
+        387,
+        388,
+        389,
+        390,
+        391,
+        392,
+        393
+      ],
+      "nonempty_referenced_chunks": 8,
+      "visual_plane_for_nonempty_chunks": 1,
+      "collision_paths_for_nonempty_chunks": {
+        "a": 3,
+        "b": 3
+      }
     }
   },
   "compatibility": [
     "RSDKv4 Act maps and objects are parsed by the included tool.",
     "The parser does not emit S3AIR-compatible rawdata binaries.",
     "The 3D scene/object runtime still requires conversion or a native renderer extension."
+  ],
+  "tools": [
+    "tools/parse_rsdkv4_act.py",
+    "tools/parse_rsdkv4_chunks.py"
   ]
 }
